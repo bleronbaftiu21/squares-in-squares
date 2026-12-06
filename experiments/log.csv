@@ -1,0 +1,2 @@
+exp_id,started_at,algorithm,n_range,params,runtime_s,n_improved,score_before,score_after,delta,git_commit,notes
+EXP-20261206-01,2026-12-06T15:29:54,baseline: corner_diamond + l_extension + deletion closure,1-1000,"{""gap"": 1e-12}",19.4,30,28.9376699166,28.0771035562,-0.8605663603,nogit,
