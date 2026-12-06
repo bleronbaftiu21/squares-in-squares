@@ -16,6 +16,7 @@ Plans and research live in the claude.ai project: `phase1-research-report.md`,
 | 2026-12-06 | EXP-20261206-02 45° diagonal band (Göbel-type) + corner lattice fill + closure | 24.0995031296 | not submitted yet |
 | 2026-12-06 | EXP-20261206-03 torch joint minimisation, random starts (n=11: 4 -> 3.9037) | 24.0704530546 | **24.0704530546** (exact match) |
 | 2026-12-06 | EXP-20261206-04 corridor insertion (n = 11, 18, 19, 28, 39, 41) | 24.0198608607 | not submitted yet |
+| 2026-12-06 | EXP-20261206-05 band scan with greedy per-layer trims (20 puzzles) | 23.9397466082 | not submitted yet |
 
 ## Setup
 
@@ -43,7 +44,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu128
 ```bash
 python -m pytest -q                      # tests (fast)
 python scripts/run_baseline.py           # run an experiment -> improves data/store/best
-python scripts/run_bands.py --workers 8  # 45° band family scan (~15 min on 2 cores)
+python scripts/run_bands.py --workers 8 --per-layer  # 45° band family scan (~15 min on 2 cores)
 python scripts/run_torch_search.py --n 2-120 --walkers 1024 --seeds 4 --device cuda   # GPU search
 python scripts/run_corridor.py --n 2-300 --walkers 256 --seeds 2   # insert one square into n-1
 python scripts/build_submission.py       # build submissions/submission.csv + official score

@@ -44,3 +44,11 @@ def test_tilted_band_at_45_degrees_matches_diagonal_band():
     band = tb.band(math.pi / 4, 5 + R2 + 1e-9, 1)
     ref = db.build(3, 3, 1)
     assert band.n == int((ref.theta > 0).sum()) == 7
+
+
+def test_per_layer_trims_accept_a_list():
+    uniform = db.build(8, 9, 2, trim=0)
+    per_layer = db.build(8, 9, 2, trim=[0, 1])
+    assert per_layer.n == uniform.n + 1  # 130 vs 129 squares at the same side
+    assert per_layer.side() <= uniform.side() + 1e-12
+    assert fast_check(per_layer).status != "overlap"
