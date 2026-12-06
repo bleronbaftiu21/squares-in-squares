@@ -36,3 +36,11 @@ def test_band_packing_certifies():
 def test_lattice_regions_do_not_steal_space():
     """Regression: the BL lattice must not fill the top-right half (n = 27 came out as 22)."""
     assert db.build(3, 3, 1).n == 27
+
+
+def test_tilted_band_at_45_degrees_matches_diagonal_band():
+    from sqpack.construct import tilted_band as tb
+
+    band = tb.band(math.pi / 4, 5 + R2 + 1e-9, 1)
+    ref = db.build(3, 3, 1)
+    assert band.n == int((ref.theta > 0).sum()) == 7
