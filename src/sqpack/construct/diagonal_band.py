@@ -34,7 +34,7 @@ def _uv_to_xy(u: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def band_squares(side: float, v_start: float, m: int, gap: float, shift: float = 0.0,
-                 trim: int = 0) -> Packing:
+                 trim: int | list[int] = 0) -> Packing:
     """m layers of 45-degree squares with v in [v_start, v_start + m(1+gap) - gap].
 
     Each layer is centred on u = 0 (optionally shifted by ``shift`` along u) and holds as many
@@ -53,7 +53,7 @@ def band_squares(side: float, v_start: float, m: int, gap: float, shift: float =
         # Squares occupy [c - 0.5, c + 0.5] in u, spaced by step, inside [-half, half].
         lo, hi = -half + shift, half
         count = math.floor((hi - lo - 1.0) / step + 1e-12) + 1 if hi - lo >= 1.0 else 0
-        count -= trim
+        count -= trim[k] if isinstance(trim, (list, tuple)) else trim
         if count <= 0:
             continue
         first = -((count - 1) * step) / 2.0 + shift / 2.0
@@ -140,9 +140,11 @@ def band_side(t_lo: int, t_hi: int, m: int, gap: float = DEFAULT_GAP) -> tuple[f
 
 
 def build(t_lo: int, t_hi: int, m: int, gap: float = DEFAULT_GAP, shift: float = 0.0,
-          trim: int = 0) -> Packing:
+          trim: int | list[int] = 0) -> Packing:
+    """Build the band packing. ``trim`` is one value for all layers or a list with one per layer."""
     side, v_start = band_side(t_lo, t_hi, m, gap)
     band = band_squares(side, v_start, m, gap, shift, trim)
     full = lattice_fill(band, side, gap)
-    full.meta = {"source": f"diag_band(t_lo={t_lo},t_hi={t_hi},m={m},trim={trim})", "side": side}
+    tag = trim if not isinstance(trim, (list, tuple)) else "[" + ",".join(map(str, trim)) + "]"
+    full.meta = {"source": f"diag_band(t_lo={t_lo},t_hi={t_hi},m={m},trim={tag})", "side": side}
     return full
