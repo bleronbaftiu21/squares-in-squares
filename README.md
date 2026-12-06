@@ -50,6 +50,18 @@ kaggle competitions submit -c squares-in-squares -f submissions/submission.csv -
 After submitting, the leaderboard score **must equal** the local official score. If it doesn't,
 stop and investigate before doing anything else.
 
+## Running on Kaggle's free GPU (until the laptop arrives, or in addition to it)
+
+1. `python scripts/make_kaggle_bundle.py` creates `dist/sqpack-kaggle.zip` (code + tests + current store).
+2. Upload it to Kaggle as a **private** dataset (e.g. `sqpack`). Share it only with your teammate.
+3. Upload `notebooks/kaggle_gpu_search.ipynb` (Kaggle → Code → New Notebook → File → Import),
+   add the dataset as input, set Accelerator = GPU, edit `N_RANGE`.
+4. *Save Version → Save & Run All (Commit)*. It runs in the background for up to ~11 h.
+5. Download `store_out.zip` from the version's Output, then locally:
+   `python scripts/merge_store.py store_out.zip` (every packing is re-certified), commit, push.
+
+Split the work between the two accounts with different `N_RANGE` values.
+
 ## Layout
 
 ```

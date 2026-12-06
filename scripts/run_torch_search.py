@@ -48,20 +48,29 @@ def main() -> None:
     ap.add_argument("--polish", type=int, default=8, help="best walkers to polish per run")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--dtype", choices=["float32", "float64"], default="float64",
+                    help="search precision; feasibility is always decided by the float64 polish. "
+                         "Use float32 on GPUs with slow float64 (e.g. Kaggle T4)")
+    ap.add_argument("--hours", type=float, default=0.0, help="stop cleanly after this many hours")
+    ap.add_argument("--store", default="data/store/best")
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
 
     exp_id = new_exp_id()
-    store = BestStore()
+    store = BestStore(args.store)
+    dtype = torch.float32 if args.dtype == "float32" else torch.float64
     before = store.total_score()
     t0 = time.time()
     improved = []
     ns = [n for n in parse_range(args.n) if not grid_is_proven(n)]
     print(f"{exp_id}: {len(ns)} puzzles, {args.walkers} walkers x {args.seeds} seeds on {args.device}")
     for idx, n in enumerate(ns):
+        if args.hours and time.time() - t0 > args.hours * 3600:
+            print(f"time budget reached after {idx} puzzles", flush=True)
+            break
         tn = time.time()
-        eng = PackingSearch(n, device=args.device, dtype=torch.float64)
+        eng = PackingSearch(n, device=args.device, dtype=dtype)
         start = store.side(n) + 0.3
         for seed in range(args.seeds):
             gen = torch.Generator(device=eng.device).manual_seed(1000 * n + seed)
@@ -70,7 +79,7 @@ def main() -> None:
             for k in torch.argsort(sides)[: args.polish].tolist():
                 if float(sides[k]) >= store.side(n) - 1e-9:
                     break
-                p = polish_to_packing(z[k].cpu().numpy(), float(sides[k]))
+                p = polish_to_packing(z[k].cpu().double().numpy(), float(sides[k]))
                 if p is None:
                     continue
                 r = store.offer(p, exp_id=exp_id, source=f"torch_joint(seed={seed})")
@@ -86,7 +95,7 @@ def main() -> None:
         "algorithm": "torch joint side+position minimisation, random starts, float64 polish",
         "n_range": args.n,
         "params": json.dumps({"walkers": args.walkers, "seeds": args.seeds, "steps_per_mu": args.steps,
-                              "device": args.device}),
+                              "device": args.device, "dtype": args.dtype}),
         "runtime_s": round(time.time() - t0, 1), "n_improved": len(set(improved)),
         "score_before": f"{before:.10f}", "score_after": f"{after:.10f}",
         "delta": f"{after - before:.10f}", "git_commit": git_commit(),
