@@ -44,6 +44,7 @@ def main() -> None:
     ap.add_argument("--hours", type=float, default=0.0)
     ap.add_argument("--store", default="data/store/best")
     ap.add_argument("--device", default="cpu", help="cuda works best on GPUs with fast float64 (P100)")
+    ap.add_argument("--steps", type=int, default=500, help="Adam steps per penalty level")
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -70,7 +71,7 @@ def main() -> None:
         best_msg = "no feasible insertion"
         for seed in range(args.seeds):
             p = insert_one(donor, walkers=args.walkers, noise=args.noise, seed=seed, free_mask=mask,
-                           polish_top=8, device=args.device)
+                           polish_top=8, device=args.device, steps_per_mu=args.steps)
             if p is None:
                 continue
             r = store.offer(p, exp_id=exp_id, source=f"corridor_insert(donor={n - 1},seed={seed})")
@@ -88,7 +89,7 @@ def main() -> None:
         "algorithm": "corridor insertion: donor n-1 + 1 square, free band/near-wall squares, joint side min",
         "n_range": args.n,
         "params": json.dumps({"walkers": args.walkers, "seeds": args.seeds, "radius": args.radius,
-                              "wall_band": args.wall_band, "noise": args.noise}),
+                              "wall_band": args.wall_band, "noise": args.noise, "steps": args.steps}),
         "runtime_s": round(time.time() - t0, 1), "n_improved": len(set(improved)),
         "score_before": f"{before:.10f}", "score_after": f"{after:.10f}",
         "delta": f"{after - before:.10f}", "git_commit": git_commit(),

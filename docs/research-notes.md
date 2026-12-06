@@ -30,8 +30,10 @@ Position in band = j / (2k − 1) for n = (k−1)² + j.
    (n = 600). With upright columns stacked from a wall, the fractional leftover under/over the
    band costs ~0.5 per column per side, as much as at 45°. The good layouts must interlock the
    upright squares with the tilted rows (phase-matched notches) and handle band ends specially.
-3. **Seeded torch relaxation of constructions**: no improvement (rigid packings).
-4. **float32 feasibility**: unreliable at coordinates ~4 with 1e-7 margins; always decide in float64.
+3. **Corridor insertion for n >= 42** (EXP-04, EXP-07): the donor n-1 plus one square never beat
+   the stored side (insertions land 0.1-0.3 higher). It works for small n only (11, 18, 19, 28, 39, 41).
+4. **Seeded torch relaxation of constructions**: no improvement (rigid packings).
+5. **float32 feasibility**: unreliable at coordinates ~4 with 1e-7 margins; always decide in float64.
 
 ## Ideas queued
 * **Corridor / gadget optimisation:** freeze the two staircases of a band packing, re-optimise only
