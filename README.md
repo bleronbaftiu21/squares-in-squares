@@ -13,6 +13,7 @@ Plans and research live in the claude.ai project: `phase1-research-report.md`,
 | Date | Experiment | Local official score | LB |
 |---|---|---|---|
 | 2026-12-06 | EXP-20261206-01 baseline (corner diamond + L-extension + deletion closure) | 28.0771035562 | **28.0771035562** (exact match) |
+| 2026-12-06 | EXP-20261206-02 45° diagonal band (Göbel-type) + corner lattice fill + closure | 24.0995031296 | not submitted yet |
 
 ## Setup
 
@@ -40,6 +41,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu128
 ```bash
 python -m pytest -q                      # tests (fast)
 python scripts/run_baseline.py           # run an experiment -> improves data/store/best
+python scripts/run_bands.py --workers 8  # 45° band family scan (~15 min on 2 cores)
 python scripts/build_submission.py       # build submissions/submission.csv + official score
 kaggle competitions submit -c squares-in-squares -f submissions/submission.csv -m "EXP-..."
 ```
@@ -52,7 +54,8 @@ stop and investigate before doing anything else.
 src/sqpack/
   core/        Packing data model, vectorised geometry (corners, SAT, candidate pairs)
   validate/    official_metric.py (vendored, logic unchanged), fast_check, certify, kaggle_path
-  construct/   constructive families (grid, corner diamond n=5, L-extension, deletion)
+  construct/   constructive families (grid, corner diamond n=5, L-extension, deletion,
+               45° diagonal band with corner lattice fill)
   store/       BestStore: best certified packing per n (never regresses)
   submit/      build submission from the store, score the file exactly like Kaggle
   experiments/ experiment IDs and experiments/log.csv

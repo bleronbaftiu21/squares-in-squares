@@ -1,2 +1,3 @@
 exp_id,started_at,algorithm,n_range,params,runtime_s,n_improved,score_before,score_after,delta,git_commit,notes
 EXP-20261206-01,2026-12-06T15:29:54,baseline: corner_diamond + l_extension + deletion closure,1-1000,"{""gap"": 1e-12}",19.4,30,28.9376699166,28.0771035562,-0.8605663603,nogit,
+EXP-20261206-02,2026-12-06T16:20:36,45-degree diagonal band (Goebel-type) + corner lattice fill + closure,1-1000,"{""t_lo"": ""-1..63"", ""t_hi"": "">=t_lo"", ""m"": ""1..63"", ""trim"": [0, 1, 2, 3], ""max_side"": 32.0, ""gap"": 1e-12}",837.9,380,28.0771035562,24.0995031296,-3.9776004266,98c3330,
