@@ -14,6 +14,7 @@ Plans and research live in the claude.ai project: `phase1-research-report.md`,
 |---|---|---|---|
 | 2026-12-06 | EXP-20261206-01 baseline (corner diamond + L-extension + deletion closure) | 28.0771035562 | **28.0771035562** (exact match) |
 | 2026-12-06 | EXP-20261206-02 45° diagonal band (Göbel-type) + corner lattice fill + closure | 24.0995031296 | not submitted yet |
+| 2026-12-06 | EXP-20261206-03 torch joint minimisation, random starts (n=11: 4 -> 3.9037) | 24.0704530546 | not submitted yet |
 
 ## Setup
 
@@ -42,6 +43,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu128
 python -m pytest -q                      # tests (fast)
 python scripts/run_baseline.py           # run an experiment -> improves data/store/best
 python scripts/run_bands.py --workers 8  # 45° band family scan (~15 min on 2 cores)
+python scripts/run_torch_search.py --n 2-120 --walkers 1024 --seeds 4 --device cuda   # GPU search
 python scripts/build_submission.py       # build submissions/submission.csv + official score
 kaggle competitions submit -c squares-in-squares -f submissions/submission.csv -m "EXP-..."
 ```
@@ -59,7 +61,9 @@ src/sqpack/
   store/       BestStore: best certified packing per n (never regresses)
   submit/      build submission from the store, score the file exactly like Kaggle
   experiments/ experiment IDs and experiments/log.csv
-  compose/ search/ polish/ viz/   (Phase 5)
+  search/      torch_engine.py: closed-form SAT penalty, compression, joint side minimisation,
+               float64 polish (CPU or CUDA)
+  compose/ polish/ viz/   (Phase 5, next)
 data/store/best/   n_XXXX.csv + index.csv — the current best packings (git-tracked)
 experiments/log.csv  one row per experiment (git-tracked)
 ```
