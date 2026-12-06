@@ -14,7 +14,7 @@ Plans and research live in the claude.ai project: `phase1-research-report.md`,
 |---|---|---|---|
 | 2026-12-06 | EXP-20261206-01 baseline (corner diamond + L-extension + deletion closure) | 28.0771035562 | **28.0771035562** (exact match) |
 | 2026-12-06 | EXP-20261206-02 45° diagonal band (Göbel-type) + corner lattice fill + closure | 24.0995031296 | not submitted yet |
-| 2026-12-06 | EXP-20261206-03 torch joint minimisation, random starts (n=11: 4 -> 3.9037) | 24.0704530546 | not submitted yet |
+| 2026-12-06 | EXP-20261206-03 torch joint minimisation, random starts (n=11: 4 -> 3.9037) | 24.0704530546 | **24.0704530546** (exact match) |
 
 ## Setup
 
