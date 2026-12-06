@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Experiment run folders are local; only the log is tracked
+experiments/*
+!experiments/log.csv
+!experiments/.gitkeep
+
+# Generated submissions and metric side outputs
+submissions/
+submission_details.csv
+
+# Kaggle credentials must never be committed
+kaggle.json
+.env
