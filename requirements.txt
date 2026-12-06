@@ -1,0 +1,9 @@
+numpy>=1.26
+pandas>=2.1
+mpmath>=1.3
+numba>=0.59
+matplotlib>=3.8
+pytest>=8
+ruff>=0.5
+# GPU search engine (Phase 5). Install separately with the CUDA 12.8+ wheel for the RTX 5060:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
