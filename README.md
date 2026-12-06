@@ -14,7 +14,7 @@ Plans and research live in the claude.ai project: `phase1-research-report.md`,
 |---|---|---|---|
 | 2026-12-06 | EXP-20261206-01 baseline (corner diamond + L-extension + deletion closure) | 28.0771035562 | **28.0771035562** (exact match) |
 | 2026-12-06 | EXP-20261206-02 45° diagonal band (Göbel-type) + corner lattice fill + closure | 24.0995031296 | not submitted yet |
-| 2026-12-06 | EXP-20261206-03 torch joint minimisation, random starts (n=11: 4 -> 3.9037) | 24.0704530546 | not submitted yet |
+| 2026-12-06 | EXP-20261206-03 torch joint minimisation, random starts (n=11: 4 -> 3.9037) | 24.0704530546 | **24.0704530546** (exact match) |
 
 ## Setup
 
@@ -49,6 +49,18 @@ kaggle competitions submit -c squares-in-squares -f submissions/submission.csv -
 ```
 After submitting, the leaderboard score **must equal** the local official score. If it doesn't,
 stop and investigate before doing anything else.
+
+## Running on Kaggle's free GPU (until the laptop arrives, or in addition to it)
+
+1. `python scripts/make_kaggle_bundle.py` creates `dist/sqpack-kaggle.zip` (code + tests + current store).
+2. Upload it to Kaggle as a **private** dataset (e.g. `sqpack`). Share it only with your teammate.
+3. Upload `notebooks/kaggle_gpu_search.ipynb` (Kaggle → Code → New Notebook → File → Import),
+   add the dataset as input, set Accelerator = GPU, edit `N_RANGE`.
+4. *Save Version → Save & Run All (Commit)*. It runs in the background for up to ~11 h.
+5. Download `store_out.zip` from the version's Output, then locally:
+   `python scripts/merge_store.py store_out.zip` (every packing is re-certified), commit, push.
+
+Split the work between the two accounts with different `N_RANGE` values.
 
 ## Layout
 
