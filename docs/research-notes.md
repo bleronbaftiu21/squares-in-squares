@@ -32,8 +32,15 @@ Position in band = j / (2k − 1) for n = (k−1)² + j.
    upright squares with the tilted rows (phase-matched notches) and handle band ends specially.
 3. **Corridor insertion for n >= 42** (EXP-04, EXP-07): the donor n-1 plus one square never beat
    the stored side (insertions land 0.1-0.3 higher). It works for small n only (11, 18, 19, 28, 39, 41).
-4. **Seeded torch relaxation of constructions**: no improvement (rigid packings).
-5. **float32 feasibility**: unreliable at coordinates ~4 with 1e-7 margins; always decide in float64.
+4. **Rigid corner groups + free band** (`search/rigid_groups.py`, 2026-12-07): from Goebel n = 493
+   (22.7071), removing one band square and re-optimising with the corner groups translating rigidly
+   ends at 22.720-22.731 (free radius 1.3 / 3.0 / 5.0), worse than the start; the record for n = 492 is
+   22.6905. The band of 45-degree squares already has minimum thickness, and continuous relaxation from
+   the Goebel packing does not reach the records' basin.
+   Observation that motivated it (still true): within a band the records vary smoothly with D
+   (K = 22: D=8 22.6905, D=9 22.7071 = Goebel, D=10 22.7305), while our sides take few discrete values.
+5. **Seeded torch relaxation of constructions**: no improvement (rigid packings).
+6. **float32 feasibility**: unreliable at coordinates ~4 with 1e-7 margins; always decide in float64.
 
 ## Ideas queued
 * **Corridor / gadget optimisation:** freeze the two staircases of a band packing, re-optimise only
