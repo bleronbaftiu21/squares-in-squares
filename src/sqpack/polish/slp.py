@@ -113,14 +113,27 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
                     add(side - e - coord, extra_dl=1.0)
     if r == 0:
         return None
+    # Solve in units of the trust radius (dz = radius * u, |u| <= 1). HiGHS' feasibility tolerance
+    # (~1e-7 absolute) is far above the 1e-9..1e-15 clearances we need; unscaled, the LP silently
+    # violated contact constraints and every such step was rejected as overlapping.
     a_ub = coo_matrix((vals, (rows, cols)), shape=(r, nvar)).tocsr()
+    b_ub = np.array(rhs) / radius
     cost = np.zeros(nvar)
     cost[-1] = 1.0
-    bounds = [(-radius, radius)] * nvar
-    res = linprog(cost, A_ub=a_ub, b_ub=np.array(rhs), bounds=bounds, method="highs")
-    if res.status != 0 or res.x[-1] > -1e-14:
+    bounds = [(-1.0, 1.0)] * nvar
+    res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs",
+                  options={"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10})
+    if res.status != 0:
         return None
-    return res.x[:-1].reshape(n, 3), float(res.x[-1])
+    u = res.x
+    # reject solutions that still violate a constraint beyond what min_gap absorbs
+    viol = (a_ub @ u - b_ub).max() * radius
+    if viol > 0.5 * min_gap:
+        return None
+    dl = float(u[-1]) * radius
+    if dl > -1e-14:
+        return None
+    return u[:-1].reshape(n, 3) * radius, dl
 
 
 def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool = False):
@@ -128,8 +141,10 @@ def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool 
     q = p.canonical()
     side = q.side()
     best = (q, side)
+    rmax = radius
     for it in range(iters):
-        step = slp_step(q, side, radius)
+        # margin ~ radius^2 absorbs the second-order error of the linearised contacts
+        step = slp_step(q, side, radius, min_gap=max(2e-15, 8.0 * radius * radius))
         if step is None:
             radius /= 4.0
             if radius < 1e-10:
@@ -147,6 +162,7 @@ def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool 
         if worst <= -1e-15 and cs < best[1]:
             q, side = cand, cs
             best = (cand, cs)
+            radius = min(2.0 * radius, rmax)  # trust region: grow again after a success
         else:
             radius /= 4.0
             if radius < 1e-10:

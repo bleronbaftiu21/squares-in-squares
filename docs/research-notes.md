@@ -94,3 +94,20 @@ Checked and found **no gain**:
   different basin; polishing cannot reach them.
 * So even the tiny step to top 200 needs one genuinely new local arrangement, or a slightly better
   public source (three public notebooks score 22.0815329474, 1.8e-8 below us, not enough alone).
+
+## 2026-12-07 — SLP bug found and fixed; LP basin hopper
+
+- **Bug:** `slp_step` solved the LP unscaled. HiGHS' default feasibility tolerance (~1e-7) is far
+  above the 1e-9..1e-15 clearances we need, so the LP silently violated contact constraints (e.g.
+  predicted clearance -7.8e-9 where >= +7.8e-9 was required). Every such step overlapped and was
+  rejected, so SLP stalled: a grid-dilated n=206 only recompressed to +6.7e-3 above its start.
+- **Fix:** variables scaled by the trust radius (dz = r*u, |u|<=1), tolerances 1e-10, explicit
+  post-solve violation check, curvature margin min_gap = 8 r^2 (second-order error of rotations is
+  ~2.7 r^2), and a real trust region (radius doubles after a success). Now a dilated (+0.01) n=206
+  recompresses to +7.6e-7 (kicked: +9.5e-8) in ~40 s. Tests: tests/test_slp.py.
+- Store packings for 206, 269, 155, 199, 234, 261 remain KKT-tight with the fixed SLP (the earlier
+  conclusion stands).
+- **New:** `search/lp_hopper.py`: dilate -> kick -> torch repair -> SLP descent. Dilation is needed
+  because ~1e-15 contacts give the squared penalty no gradient. With kick sigma 0.003 the trials
+  return within 1e-6..1e-7 of the base (same basin): finding the records (2e-5 better) needs
+  larger / structured kicks and much more compute (fan-out).
