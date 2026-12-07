@@ -49,3 +49,23 @@ Position in band = j / (2k − 1) for n = (k−1)² + j.
 * Interlocking rational-slope bands: model the band boundary as a sawtooth, and align upright
   columns to the notches (per-column vertical offsets) instead of to the walls.
 * Squeezable rectangle compositions (Arslanov et al.) for positions ~0.5: small but systematic gains.
+
+## 2026-12-07 — After the literature import (22.6564)
+
+Remaining gap to the per-puzzle board: n <= 324: ~0.02; 325-600: 0.20; 601-1000: 0.41.
+
+Checked and found **no gain**:
+1. **Second literature source** jlevy/squares (CC BY 4.0) at its last pre-competition commit (95df643,
+   2026-10-20): known-best witnesses for n <= 324 plus a few others; none beats the store
+   (franciscouzo already contains them).
+2. **Asymptotic wasted-space constructions** (Erdos-Graham 1975; Chung-Graham 2009/2020;
+   Wang-Dong-Li arXiv:1603.02368; Bui arXiv:2508.04603; McClenagan arXiv:2602.01484): tilted stacks of
+   m+1 squares between two lines at distance m + f. At our sizes (side <= 32) one full-width strip gains
+   only +1..+4 squares (e.g. side 24.93, strip height 4.93: 100 vs 96), while the board needs +24 for
+   n = 600 at 24.932. These constructions matter only for much larger squares.
+3. **Straight fault lines** (`compose/faultline.py`): 615 blocks from 543 donors; one block + grid refill
+   and block pairs give no improvement.
+4. **Core transplant**: keep a donor's tilted squares, change the side, refill with corner lattices
+   (Voronoi-assigned or not, core anchored BL or centred). Refilling at the donor's own side already loses
+   squares (n=600: 556 of 600; n=365: 341 of 365): the literature's upright regions are not plain
+   corner lattices. No improvements on donors 365, 500, 600, 730.
