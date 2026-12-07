@@ -83,3 +83,14 @@ Checked and found **no gain**:
   209 (0.0049), 303, 273, 295.
 * Corridor insertion on n = 234 from the public n = 233 packing: 205 of 233 squares free, no feasible
   result after 16 min on 2 CPU cores. Needs the GPU.
+
+## 2026-12-07 — Top 200 is 1.37e-7 away (rank 200 = 22.0815328281, ours 22.0815329650)
+
+* Contact clearances in the public packings are already ~1e-15 (542 of 559 non-grid puzzles below
+  1e-14): a uniform shrink would gain only 1.2e-12 in total.
+* `polish/slp.py` (sequential linear programming on linearised contacts, with both signs kept at the
+  kinks of |cos D|, |sin D| and of the wall extents): on n = 647 and 692 the LP finds dL ~ -3e-13,
+  i.e. the packings are KKT-tight. The board records for those n (9e-6 and 1.4e-5 better) are in a
+  different basin; polishing cannot reach them.
+* So even the tiny step to top 200 needs one genuinely new local arrangement, or a slightly better
+  public source (three public notebooks score 22.0815329474, 1.8e-8 below us, not enough alone).
