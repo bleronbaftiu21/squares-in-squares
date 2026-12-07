@@ -69,3 +69,17 @@ Checked and found **no gain**:
    (Voronoi-assigned or not, core anchored BL or centred). Refilling at the donor's own side already loses
    squares (n=600: 556 of 600; n=365: 341 of 365): the literature's upright regions are not plain
    corner lattices. No improvements on donors 365, 500, 600, 730.
+
+## 2026-12-07 — At the public frontier (22.0815329650, LB rank 229)
+
+* The union of every public notebook/dataset (prvsiyan/squares-verified-best-of-1105, 22.0815329650261)
+  equals our store: no public source is better for any n.
+* Squeezing public packings (joint side minimisation from the packing, float64) makes them worse by
+  1e-4..3e-4 (n = 300, 450, 600): they are rigid (cf. the public "557/559 KKT-tight" audit).
+* Gap to the per-puzzle board (2026-12-07): 1-200: 0.00017 (2 puzzles); 201-330: 0.0051 (24);
+  331-500: 0.0126 (70); 501-700: 0.0111 (99); 701-1000: 0.0247 (171). Gaps below 1e-4 in side
+  (35 puzzles) sum to only 3.8e-5 of score.
+* Best CPU-sized targets: n in 155-330, especially 234 (side gap 0.018), 261 (0.0078), 240 (0.0051),
+  209 (0.0049), 303, 273, 295.
+* Corridor insertion on n = 234 from the public n = 233 packing: 205 of 233 squares free, no feasible
+  result after 16 min on 2 CPU cores. Needs the GPU.
