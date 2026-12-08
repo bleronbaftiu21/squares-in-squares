@@ -28,6 +28,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("csv")
     ap.add_argument("--source", required=True)
+    ap.add_argument("--any-gain", action="store_true",
+                    help="accept every certified gain, even < 1e-12 (exact strings, official side)")
     args = ap.parse_args()
 
     puzzles: dict[int, dict[int, tuple[str, str, str]]] = defaultdict(dict)
@@ -47,6 +49,20 @@ def main() -> None:
             continue
         rows = [rows_by_id[i] for i in range(n)]
         p = Packing.from_strings(rows)
+        if args.any_gain:
+            if store.rows(n) == rows:  # identical strings: nothing to gain
+                continue
+            if p.side() > store.side(n) + 1e-12:  # clearly worse: skip the expensive certification
+                continue
+            if n not in store.index and p.side() >= store.side(n) - 1e-12:  # grid can't be beaten by ties
+                continue
+            r = store.offer_rows(n, rows, exp_id=exp_id, source=args.source + " (raw strings)",
+                                 min_improvement=0.0)
+            if r.accepted:
+                accepted.append(n)
+            elif "not certified" in r.reason:
+                failed.append((n, r.reason[:60]))
+            continue
         if p.side() >= store.side(n) - 1e-12:
             continue
         r = store.offer(p, exp_id=exp_id, source=args.source)  # shortest-repr doubles
