@@ -62,7 +62,8 @@ def _pair_terms(z, i, j, kink: float):
     return out
 
 
-def slp_step(p: Packing, side: float, radius: float, active: float | None = None, min_gap: float = 2e-15):
+def slp_step(p: Packing, side: float, radius: float, active: float | None = None, min_gap: float = 2e-15,
+             return_duals: bool = False):
     """One LP step. Returns (dz [n,3], dL) or None if no decrease is possible.
 
     Contacts whose clearance could close within one step are linearised, so the active threshold is
@@ -76,6 +77,7 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
     pairs, walls = _active_sets(p, side, active)
     z = torch.tensor(np.stack([p.x, p.y, p.theta], 1), dtype=torch.float64, requires_grad=True)
     rows, cols, vals, rhs = [], [], [], []
+    owners: list[tuple[int, int]] = []  # (i, j) for pair rows, (i, -1) for wall rows
     nvar = 3 * n + 1  # dz (3n) and dL
     r = 0
 
@@ -98,6 +100,7 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
     for i, j in pairs:
         for term in _pair_terms(z, int(i), int(j), kink):
             add(term)
+            owners.append((int(i), int(j)))
     for i, kind in walls:
         t = z[i, 2]
         c, s_ = torch.cos(t), torch.sin(t)
@@ -111,6 +114,7 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
                     add(coord - e)
                 else:
                     add(side - e - coord, extra_dl=1.0)
+                owners.append((int(i), -1))
     if r == 0:
         return None
     # Solve in units of the trust radius (dz = radius * u, |u| <= 1). HiGHS' feasibility tolerance
@@ -125,6 +129,8 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
                   options={"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10})
     if res.status != 0:
         return None
+    if return_duals:
+        return owners, np.abs(res.ineqlin.marginals)
     u = res.x
     # reject solutions that still violate a constraint beyond what min_gap absorbs
     viol = (a_ub @ u - b_ub).max() * radius
@@ -168,3 +174,22 @@ def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool 
             if radius < 1e-10:
                 break
     return best
+
+
+def contact_forces(p: Packing, radius: float = 1e-6) -> np.ndarray:
+    """Per-square sum of LP dual values (contact 'forces') at a KKT-tight packing.
+
+    Squares carrying large forces belong to the rigid chain that fixes the side; deleting or moving
+    one of them is what can let the packing shrink.
+    """
+    q = p.canonical()
+    out = slp_step(q, q.side(), radius, active=1e-7, min_gap=0.0, return_duals=True)
+    f = np.zeros(q.n)
+    if out is None:
+        return f
+    owners, duals = out
+    for (i, j), d in zip(owners, duals):
+        f[i] += d
+        if j >= 0:
+            f[j] += d
+    return f
