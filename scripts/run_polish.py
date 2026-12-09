@@ -35,7 +35,7 @@ def parse_list(text: str) -> list[int]:
 
 
 def _work(job):
-    n, packing = job
+    n, packing, iters = job
     warnings.filterwarnings("ignore")
     import torch
 
@@ -47,7 +47,7 @@ def _work(job):
     start = packing
     try:
         for r in RADII:
-            q, side = slp_polish(start, iters=40, radius=r)
+            q, side = slp_polish(start, iters=iters, radius=r)
             if side < best_side:
                 best_q, best_side, start = q, side, q
     except Exception as exc:  # one numerical failure must not stop the sweep
@@ -61,6 +61,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=max(1, mp.cpu_count()))
     ap.add_argument("--hours", type=float, default=2.0)
     ap.add_argument("--store", default="data/store/best")
+    ap.add_argument("--iters", type=int, default=40, help="SLP iterations per trust radius")
+    ap.add_argument("--rounds", type=int, default=1, help="repeat the sweep while it keeps improving")
     args = ap.parse_args()
 
     exp_id = new_exp_id()
@@ -73,13 +75,15 @@ def main() -> None:
     print(f"{exp_id}: SLP polish sweep over {len(ns)} puzzles, {args.workers} workers", flush=True)
     improved, moved = [], []
     ctx = mp.get_context("spawn")
-    with ctx.Pool(args.workers) as pool:
+    for rnd in range(args.rounds):
+      gained_this_round = len(improved)
+      with ctx.Pool(args.workers) as pool:
         it = iter(ns)
         pending = []
         for _ in range(args.workers):
             n = next(it, None)
             if n is not None:
-                pending.append(pool.apply_async(_work, ((n, store.packing(n)),)))
+                pending.append(pool.apply_async(_work, ((n, store.packing(n), args.iters),)))
         while pending:
             time.sleep(0.2)
             for res in [r for r in pending if r.ready()]:
@@ -103,7 +107,10 @@ def main() -> None:
                 if time.time() < deadline:
                     n = next(it, None)
                     if n is not None:
-                        pending.append(pool.apply_async(_work, ((n, store.packing(n)),)))
+                        pending.append(pool.apply_async(_work, ((n, store.packing(n), args.iters),)))
+      print(f"round {rnd + 1}: {len(improved) - gained_this_round} improved", flush=True)
+      if len(improved) == gained_this_round or time.time() >= deadline:
+          break
     after = store.total_score()
     big = [n for n in improved if before_side[n] - store.side(n) > 1e-11]
     print(f"real descents (> 1e-11 in side): {[(n, f'{before_side[n] - store.side(n):.2e}') for n in big]}", flush=True)
