@@ -111,3 +111,17 @@ Checked and found **no gain**:
   because ~1e-15 contacts give the squared penalty no gradient. With kick sigma 0.003 the trials
   return within 1e-6..1e-7 of the base (same basin): finding the records (2e-5 better) needs
   larger / structured kicks and much more compute (fan-out).
+
+## 2026-12-09 — own work: SLP polish sweep wins; k^2+1 family
+
+- Kaggle MODE polish on the merged public frontier (22.0771590121) found real descents (> 1e-11)
+  on n=974 (1.56e-6), 805 (9.5e-10), 991 (6.8e-10): final 22.0771589622 (official, raw path).
+- k^2+1 family (362..962): the public frontier uses fixed gadgets (f = side - k = 0.525339 for
+  k=22,23; 0.511839 for k=25..27; 0.5032 for k=29..31). Records are lower (0.498476 for k=27,28,
+  0.4894 for k=31): total available ~3.25e-3 in score on the new frontier.
+- Structure (n=730): a parallelogram block of a lattice rotated ~21.7 deg (slope 2/5) plus upright
+  columns with individual vertical offsets.
+- `construct/tilted_core.py`: parametric generator (rotated-lattice parallelogram core + exact
+  per-column upright fill). Random search reaches 725 squares at the public side for k=27 (needs
+  730): random parameters are not enough. Next: mutate the public template (extract its core,
+  add/remove boundary rows/columns, shift), re-fill uprights, compress with SLP.
