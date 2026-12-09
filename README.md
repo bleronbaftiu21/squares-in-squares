@@ -18,6 +18,7 @@ Plans and research live in the claude.ai project: `phase1-research-report.md`,
 | 2026-12-06 | EXP-20261206-04 corridor insertion (n = 11, 18, 19, 28, 39, 41) | 24.0198608607 | not submitted yet |
 | 2026-12-06 | EXP-20261206-05 band scan with greedy per-layer trims (20 puzzles) | 23.9397466082 | not submitted yet |
 | 2026-12-07 | EXP-20261207-01 literature import (pre-competition certificates, 501 puzzles) + closure | 22.6564284267 | not submitted yet |
+| 2026-12-07 | EXP-20261207-04/05 public notebook import (prvsiyan/a-square-deal…, 433 puzzles) | 22.0815329650 | not submitted yet |
 
 ## Setup
 
@@ -91,7 +92,7 @@ experiments/log.csv  one row per experiment (git-tracked)
 2. Keep a small clearance between squares. Exact contact between rotated squares cannot be
    certified, and the whole puzzle falls back to the grid score.
 3. Every experiment gets an ID and a row in `experiments/log.csv`.
-4. Data: our own constructions plus **published literature packings from before the competition start**
-   (see `docs/data-sources.md`), always re-certified. Other teams' competition results (public
-   per-puzzle records, Kaggle notebook outputs) are used only as targets, never as coordinates.
+4. Data: our own constructions, published literature packings, and public competition data (notebooks /
+   datasets shared publicly on Kaggle), all re-certified and with the source recorded per puzzle
+   (see `docs/data-sources.md`).
 5. Code stays inside the team: the repo is private, shared by the 2 Kaggle team members only.

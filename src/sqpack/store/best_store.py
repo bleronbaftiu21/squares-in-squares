@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sqpack.core.packing import Packing
-from sqpack.validate.certify import CertResult, certify
+from sqpack.validate.certify import CertResult, certify, certify_rows
 
 INDEX_FIELDS = ["n", "side", "score", "source", "exp_id", "certified_at"]
 MIN_IMPROVEMENT = 1e-13  # ignore "improvements" that are pure float noise
@@ -92,6 +92,22 @@ class BestStore:
         if cert.side >= old - MIN_IMPROVEMENT:
             return OfferResult(False, n, "not better (certified side)", old, cert.side)
         self._write(n, cert, exp_id, source or p.meta.get("source", "?"))
+        return OfferResult(True, n, "accepted", old, cert.side)
+
+    def offer_rows(self, n: int, rows: list[tuple[str, str, str]], exp_id: str = "", source: str = "?",
+                   min_improvement: float = MIN_IMPROVEMENT) -> OfferResult:
+        """Offer exact decimal strings (e.g. from an external submission) without re-rounding them.
+
+        ``min_improvement=0`` accepts any certified gain: the side is computed by the official
+        metric from the exact strings, so even a 1e-14 gain is real (used to merge public files).
+        """
+        old = self.side(n)
+        cert = certify_rows(n, rows)
+        if not cert.ok:
+            return OfferResult(False, n, f"not certified: {cert.reason}", old, None)
+        if cert.side >= old - min_improvement:
+            return OfferResult(False, n, "not better (certified side)", old, cert.side)
+        self._write(n, cert, exp_id, source)
         return OfferResult(True, n, "accepted", old, cert.side)
 
     def _write(self, n: int, cert: CertResult, exp_id: str, source: str) -> None:

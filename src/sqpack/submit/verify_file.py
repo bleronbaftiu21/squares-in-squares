@@ -22,7 +22,8 @@ class FileScore:
 
 
 def score_file(path: str | Path, n_max: int = 1000) -> FileScore:
-    submission = pd.read_csv(path)
+    """Official score of a file; coordinates are passed to the metric as the exact strings."""
+    submission = pd.read_csv(path, dtype={"x": str, "y": str, "angle": str})
     solution_ns = set(range(1, n_max + 1))
     sub = submission.drop(columns=["id"])
     puzzles = om._parse_submission_csv(sub.to_csv(index=False))
@@ -33,7 +34,7 @@ def score_file(path: str | Path, n_max: int = 1000) -> FileScore:
 def official_total(path: str | Path, n_max: int = 1000) -> float:
     """Same number as ``om.score``; kept separate so tests can compare the two."""
     solution = pd.DataFrame({"id": range(n_max), "n": range(1, n_max + 1)})
-    return om.score(solution, pd.read_csv(path), "id")
+    return om.score(solution, pd.read_csv(path, dtype={"x": str, "y": str, "angle": str}), "id")
 
 
 def grid_total(n_max: int = 1000) -> float:

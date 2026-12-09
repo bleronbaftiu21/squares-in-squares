@@ -49,3 +49,79 @@ Position in band = j / (2k − 1) for n = (k−1)² + j.
 * Interlocking rational-slope bands: model the band boundary as a sawtooth, and align upright
   columns to the notches (per-column vertical offsets) instead of to the walls.
 * Squeezable rectangle compositions (Arslanov et al.) for positions ~0.5: small but systematic gains.
+
+## 2026-12-07 — After the literature import (22.6564)
+
+Remaining gap to the per-puzzle board: n <= 324: ~0.02; 325-600: 0.20; 601-1000: 0.41.
+
+Checked and found **no gain**:
+1. **Second literature source** jlevy/squares (CC BY 4.0) at its last pre-competition commit (95df643,
+   2026-10-20): known-best witnesses for n <= 324 plus a few others; none beats the store
+   (franciscouzo already contains them).
+2. **Asymptotic wasted-space constructions** (Erdos-Graham 1975; Chung-Graham 2009/2020;
+   Wang-Dong-Li arXiv:1603.02368; Bui arXiv:2508.04603; McClenagan arXiv:2602.01484): tilted stacks of
+   m+1 squares between two lines at distance m + f. At our sizes (side <= 32) one full-width strip gains
+   only +1..+4 squares (e.g. side 24.93, strip height 4.93: 100 vs 96), while the board needs +24 for
+   n = 600 at 24.932. These constructions matter only for much larger squares.
+3. **Straight fault lines** (`compose/faultline.py`): 615 blocks from 543 donors; one block + grid refill
+   and block pairs give no improvement.
+4. **Core transplant**: keep a donor's tilted squares, change the side, refill with corner lattices
+   (Voronoi-assigned or not, core anchored BL or centred). Refilling at the donor's own side already loses
+   squares (n=600: 556 of 600; n=365: 341 of 365): the literature's upright regions are not plain
+   corner lattices. No improvements on donors 365, 500, 600, 730.
+
+## 2026-12-07 — At the public frontier (22.0815329650, LB rank 229)
+
+* The union of every public notebook/dataset (prvsiyan/squares-verified-best-of-1105, 22.0815329650261)
+  equals our store: no public source is better for any n.
+* Squeezing public packings (joint side minimisation from the packing, float64) makes them worse by
+  1e-4..3e-4 (n = 300, 450, 600): they are rigid (cf. the public "557/559 KKT-tight" audit).
+* Gap to the per-puzzle board (2026-12-07): 1-200: 0.00017 (2 puzzles); 201-330: 0.0051 (24);
+  331-500: 0.0126 (70); 501-700: 0.0111 (99); 701-1000: 0.0247 (171). Gaps below 1e-4 in side
+  (35 puzzles) sum to only 3.8e-5 of score.
+* Best CPU-sized targets: n in 155-330, especially 234 (side gap 0.018), 261 (0.0078), 240 (0.0051),
+  209 (0.0049), 303, 273, 295.
+* Corridor insertion on n = 234 from the public n = 233 packing: 205 of 233 squares free, no feasible
+  result after 16 min on 2 CPU cores. Needs the GPU.
+
+## 2026-12-07 — Top 200 is 1.37e-7 away (rank 200 = 22.0815328281, ours 22.0815329650)
+
+* Contact clearances in the public packings are already ~1e-15 (542 of 559 non-grid puzzles below
+  1e-14): a uniform shrink would gain only 1.2e-12 in total.
+* `polish/slp.py` (sequential linear programming on linearised contacts, with both signs kept at the
+  kinks of |cos D|, |sin D| and of the wall extents): on n = 647 and 692 the LP finds dL ~ -3e-13,
+  i.e. the packings are KKT-tight. The board records for those n (9e-6 and 1.4e-5 better) are in a
+  different basin; polishing cannot reach them.
+* So even the tiny step to top 200 needs one genuinely new local arrangement, or a slightly better
+  public source (three public notebooks score 22.0815329474, 1.8e-8 below us, not enough alone).
+
+## 2026-12-07 — SLP bug found and fixed; LP basin hopper
+
+- **Bug:** `slp_step` solved the LP unscaled. HiGHS' default feasibility tolerance (~1e-7) is far
+  above the 1e-9..1e-15 clearances we need, so the LP silently violated contact constraints (e.g.
+  predicted clearance -7.8e-9 where >= +7.8e-9 was required). Every such step overlapped and was
+  rejected, so SLP stalled: a grid-dilated n=206 only recompressed to +6.7e-3 above its start.
+- **Fix:** variables scaled by the trust radius (dz = r*u, |u|<=1), tolerances 1e-10, explicit
+  post-solve violation check, curvature margin min_gap = 8 r^2 (second-order error of rotations is
+  ~2.7 r^2), and a real trust region (radius doubles after a success). Now a dilated (+0.01) n=206
+  recompresses to +7.6e-7 (kicked: +9.5e-8) in ~40 s. Tests: tests/test_slp.py.
+- Store packings for 206, 269, 155, 199, 234, 261 remain KKT-tight with the fixed SLP (the earlier
+  conclusion stands).
+- **New:** `search/lp_hopper.py`: dilate -> kick -> torch repair -> SLP descent. Dilation is needed
+  because ~1e-15 contacts give the squared penalty no gradient. With kick sigma 0.003 the trials
+  return within 1e-6..1e-7 of the base (same basin): finding the records (2e-5 better) needs
+  larger / structured kicks and much more compute (fan-out).
+
+## 2026-12-09 — own work: SLP polish sweep wins; k^2+1 family
+
+- Kaggle MODE polish on the merged public frontier (22.0771590121) found real descents (> 1e-11)
+  on n=974 (1.56e-6), 805 (9.5e-10), 991 (6.8e-10): final 22.0771589622 (official, raw path).
+- k^2+1 family (362..962): the public frontier uses fixed gadgets (f = side - k = 0.525339 for
+  k=22,23; 0.511839 for k=25..27; 0.5032 for k=29..31). Records are lower (0.498476 for k=27,28,
+  0.4894 for k=31): total available ~3.25e-3 in score on the new frontier.
+- Structure (n=730): a parallelogram block of a lattice rotated ~21.7 deg (slope 2/5) plus upright
+  columns with individual vertical offsets.
+- `construct/tilted_core.py`: parametric generator (rotated-lattice parallelogram core + exact
+  per-column upright fill). Random search reaches 725 squares at the public side for k=27 (needs
+  730): random parameters are not enough. Next: mutate the public template (extract its core,
+  add/remove boundary rows/columns, shift), re-fill uprights, compress with SLP.

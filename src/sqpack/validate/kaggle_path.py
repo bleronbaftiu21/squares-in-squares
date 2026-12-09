@@ -1,11 +1,16 @@
 """Emulation of how a submission reaches the official metric on Kaggle.
 
 The metric's ``score()`` receives a pandas DataFrame and re-serialises it with ``to_csv``.
-We do not know Kaggle's exact ``read_csv`` call, so we certify two paths and require both:
+We certify two paths and require both:
 
 * ``raw``    : our strings reach the metric unchanged (e.g. columns read as text);
-* ``pandas`` : ``pd.read_csv`` with default options parses floats (not always round-trip
-               exact), then ``to_csv`` writes them back — the default Kaggle-like path.
+* ``pandas`` : ``pd.read_csv(float_precision="round_trip")`` -> ``to_csv``, i.e. exact parsing of
+               the decimal strings to doubles and back.
+
+History: until 2026-12-07 the pandas path used ``read_csv`` defaults, whose fast float parser is not
+round-trip exact. Evidence that Kaggle does not do that: a public notebook (prvsiyan/a-square-deal...)
+scores 22.0815 on the leaderboard with 17-digit strings that pass the raw path but break under the
+default parser (e.g. n = 109, 262, 365, 420). Our own files pass every variant.
 """
 
 from __future__ import annotations
@@ -35,8 +40,8 @@ def raw_path_rows(n: int, rows: list[tuple[str, str, str]]) -> list[dict]:
 
 
 def pandas_path_text(csv_text: str) -> str:
-    """CSV text after ``pd.read_csv`` (defaults) -> drop id -> ``to_csv`` (what ``score()`` does)."""
-    df = pd.read_csv(io.StringIO(csv_text))
+    """CSV text after exact ``pd.read_csv`` -> drop id -> ``to_csv`` (what ``score()`` does)."""
+    df = pd.read_csv(io.StringIO(csv_text), float_precision="round_trip")
     df = df.drop(columns=["id"])
     return df.to_csv(index=False)
 
