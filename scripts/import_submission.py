@@ -34,7 +34,12 @@ def main() -> None:
 
     puzzles: dict[int, dict[int, tuple[str, str, str]]] = defaultdict(dict)
     with open(args.csv, newline="") as f:
-        for r in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        need = {"n", "square_id", "x", "y", "angle"}
+        if not need.issubset(reader.fieldnames or []):
+            print(f"skip {args.csv}: columns {reader.fieldnames} are not the submission format")
+            return
+        for r in reader:
             puzzles[int(r["n"])][int(r["square_id"])] = (r["x"].strip(), r["y"].strip(), r["angle"].strip())
 
     exp_id = new_exp_id()
