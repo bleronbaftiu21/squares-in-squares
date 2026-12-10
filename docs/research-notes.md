@@ -125,3 +125,13 @@ Checked and found **no gain**:
   per-column upright fill). Random search reaches 725 squares at the public side for k=27 (needs
   730): random parameters are not enough. Next: mutate the public template (extract its core,
   add/remove boundary rows/columns, shift), re-fill uprights, compress with SLP.
+
+## 2026-12-10 — cheap structural transfers: all negative on the 22.0771589622 frontier
+
+- Tilted core of the public k^2+1 packings is not a rigid lattice: ~15 rows of 11-12 squares at
+  ~21.7 deg, each row sheared (brick-like offsets), angles bend at the seams.
+- Band deletion (remove a full upright row band + column band, width 0.9..2.2, shrink side): no
+  straddler-free band exists in 842, 730, 962, 401 (uprights have per-column offsets) -> no gains.
+- Monotonicity side(n) <= side(n+1..n+4): no violations. Strip addition (n, L) -> (n+floor(L+1)+floor(L),
+  L+1): no wins. The frontier is closed under these transfers.
+- Laptop deep polish (iters 400): n=805 -8.56e-9 (83 min), n=991 -4.3e-13.
