@@ -135,3 +135,16 @@ Checked and found **no gain**:
 - Monotonicity side(n) <= side(n+1..n+4): no violations. Strip addition (n, L) -> (n+floor(L+1)+floor(L),
   L+1): no wins. The frontier is closed under these transfers.
 - Laptop deep polish (iters 400): n=805 -8.56e-9 (83 min), n=991 -4.3e-13.
+
+## 2026-12-12 — insertion by growth (search/grow.py): negative so far
+
+- Record gaps on the new frontier (n <= 423): ~0.0085 total; biggest 371, 414, 377, 401, 303, 295.
+  For many of them the record side is only slightly above our side(n-1) (e.g. 303: record 17.8959,
+  our 302 = 17.8700), which suggested "n-1 packing + one inserted square".
+- `search/grow.py`: exact SAT for squares of different sizes; LP step maximises the size sigma of a
+  new square while all squares move, side fixed. Verified on a grid hole (sigma 0.5 -> 1 in 2.6 s).
+- On the real packings (dilated n-1 at side(n)-1e-7, 6-10 largest gaps each): sigma stalls at
+  0.3-0.62 for 303, 371, 377, 295, 338, 414, 264, 341, 421. The frontier packings are too rigid for
+  a local insertion; records need a different topology.
+- Deep polish on 877/919 (cloud): only ~5e-14 gains. Our exact score 22.0748188490856 vs the
+  "Two-Face v24" public file 22.0748188490939 (same frontier + our certified ulp-level gains).
