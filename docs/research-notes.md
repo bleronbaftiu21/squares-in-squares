@@ -148,3 +148,14 @@ Checked and found **no gain**:
   a local insertion; records need a different topology.
 - Deep polish on 877/919 (cloud): only ~5e-14 gains. Our exact score 22.0748188490856 vs the
   "Two-Face v24" public file 22.0748188490939 (same frontier + our certified ulp-level gains).
+
+## 2026-12-12 — MILP upright refill around the fixed tilted core (k^2+1, n=730): negative
+
+- `construct/milp_refill.py`: max independent set of upright unit squares on a wall-aligned grid
+  (step ~1/m, m x m window clique constraints, exact SAT exclusion against the fixed core).
+  With the public 730 core (294 tilted squares) at the public side: m=2 -> 686, m=4 -> 677 squares
+  (need 730); m=6 hits the 120 s limit. The public uprights use continuous per-column offsets
+  that no grid captures (matches the public audit: 480 MIS MILP solves, 0 wins).
+- Exact per-column fill (columns anchored to the walls, continuous vertical offsets) around the same
+  core: best 699 over 60 splits x 2 orientations. The public packing mixes column regions and row
+  regions; a refill must do both (and optimise the seam), which is the next step if continued.
