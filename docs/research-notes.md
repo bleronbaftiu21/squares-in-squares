@@ -135,3 +135,15 @@ Checked and found **no gain**:
 - Monotonicity side(n) <= side(n+1..n+4): no violations. Strip addition (n, L) -> (n+floor(L+1)+floor(L),
   L+1): no wins. The frontier is closed under these transfers.
 - Laptop deep polish (iters 400): n=805 -8.56e-9 (83 min), n=991 -4.3e-13.
+
+## 2026-12-19 — strip removal by minimum vertex cut (negative on 22.0748188491)
+
+- `compose/strip_cut.py`: inverse of the L-extension. Squares are labelled shifted / kept / removed;
+  "shifted i hits kept j" is a closure arc, so the fewest removed squares is a minimum vertex cut
+  (max flow). Unlike the straight bands of 2026-12-10, the cut may jog (one square per upright
+  column, each at its own height), so per-column offsets no longer block it.
+- `scripts/run_strip_cut.py` over n = 10..1000 (both orders): 0 improvements. Cuts exist everywhere,
+  but always remove >= 2k - 1 squares: e.g. 962 -> 901 at 30.5032 (= store), 730 -> 676, 401 -> 361.
+- Near miss: 842 (29.5033) -> 784 at 28.5033 removes 58, one more than needed. One extra square in
+  that packing would beat the store for 785 (28.5091). Largest free disk left is r = 0.484 near the
+  top wall (x ~ 10.34): a local insertion (corridor search, few free squares) is the follow-up.
