@@ -146,4 +146,8 @@ Checked and found **no gain**:
   but always remove >= 2k - 1 squares: e.g. 962 -> 901 at 30.5032 (= store), 730 -> 676, 401 -> 361.
 - Near miss: 842 (29.5033) -> 784 at 28.5033 removes 58, one more than needed. One extra square in
   that packing would beat the store for 785 (28.5091). Largest free disk left is r = 0.484 near the
-  top wall (x ~ 10.34): a local insertion (corridor search, few free squares) is the follow-up.
+  top wall (x ~ 10.34): the extra removed square is a 23.3-deg tilted square that pokes 0.18 above
+  the new top (the top row has a 0.503 gap at x ~ 10.5 that it sits in).
+- Local insertion there (EXP-20261219-03, corridor search with 4/9/17/25 free squares around the
+  hole, 64 walkers, CPU): no feasible result. Next try needs the GPU: more walkers and a larger free
+  region along the tilted band below the hole.
