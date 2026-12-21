@@ -62,6 +62,82 @@ def _pair_terms(z, i, j, kink: float):
     return out
 
 
+def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: float):
+    """Linearised contact rows with closed-form gradients (same terms as ``_pair_terms``).
+
+    Row k encodes  g_k + grad g_k . dz (+ dL for top/right walls) >= min_gap  as
+    -grad . dz - extra * dL <= g_k - min_gap.  Analytic gradients replace one autograd call per
+    row, which was ~70% of an SLP step.
+    """
+    n = p.n
+    x, y, t = p.x, p.y, p.theta
+    rows, cols, vals, rhs, owners = [], [], [], [], []
+    r = 0
+    if len(pairs):
+        pairs = np.asarray(pairs, dtype=int)
+        i, j = pairs[:, 0], pairs[:, 1]
+        dx, dy = x[j] - x[i], y[j] - y[i]
+        ci, si, cj, sj = np.cos(t[i]), np.sin(t[i]), np.cos(t[j]), np.sin(t[j])
+        projs = np.stack([dx * ci + dy * si, -dx * si + dy * ci, dx * cj + dy * sj, -dx * sj + dy * cj], 1)
+        # d proj / d(xj, yj, ti, tj); d/d(xi, yi) = -d/d(xj, yj)
+        g_xj = np.stack([ci, -si, cj, -sj], 1)
+        g_yj = np.stack([si, ci, sj, cj], 1)
+        g_ti = np.stack([-dx * si + dy * ci, -dx * ci - dy * si, 0 * dx, 0 * dx], 1)
+        g_tj = np.stack([0 * dx, 0 * dx, -dx * sj + dy * cj, -dx * cj - dy * sj], 1)
+        k = np.argmax(np.abs(projs), 1)
+        ar = np.arange(len(i))
+        sg = np.sign(projs[ar, k])
+        sg[sg == 0] = 1.0
+        sep = sg * projs[ar, k]
+        s_xj, s_yj, s_ti, s_tj = sg * g_xj[ar, k], sg * g_yj[ar, k], sg * g_ti[ar, k], sg * g_tj[ar, k]
+        cos_d = ci * cj + si * sj
+        sin_d = ci * sj - si * cj
+        for m in range(len(i)):
+            sa = [1.0, -1.0] if abs(cos_d[m]) < kink else [float(np.sign(cos_d[m]))]
+            sb = [1.0, -1.0] if abs(sin_d[m]) < kink else [float(np.sign(sin_d[m]))]
+            ii, jj = int(i[m]), int(j[m])
+            for a in sa:
+                for b in sb:
+                    val = sep[m] - 0.5 * (1.0 + a * cos_d[m] + b * sin_d[m])
+                    # d cos_d/d ti = sin_d, d cos_d/d tj = -sin_d; d sin_d/d ti = -cos_d, d/d tj = cos_d
+                    gti = s_ti[m] - 0.5 * (a * sin_d[m] - b * cos_d[m])
+                    gtj = s_tj[m] - 0.5 * (-a * sin_d[m] + b * cos_d[m])
+                    for col, gv in ((3 * ii, -s_xj[m]), (3 * ii + 1, -s_yj[m]), (3 * ii + 2, gti),
+                                    (3 * jj, s_xj[m]), (3 * jj + 1, s_yj[m]), (3 * jj + 2, gtj)):
+                        if gv != 0.0:
+                            rows.append(r)
+                            cols.append(col)
+                            vals.append(-gv)
+                    rhs.append(val - min_gap)
+                    owners.append((ii, jj))
+                    r += 1
+    for i_, kind in walls:
+        c, s_ = np.cos(t[i_]), np.sin(t[i_])
+        signs_c = [1.0, -1.0] if abs(c) < kink else [float(np.sign(c))]
+        signs_s = [1.0, -1.0] if abs(s_) < kink else [float(np.sign(s_))]
+        coord_col = 3 * i_ + (0 if kind in (0, 1) else 1)
+        coord = x[i_] if kind in (0, 1) else y[i_]
+        for a in signs_c:
+            for b in signs_s:
+                e = 0.5 * (a * c + b * s_)
+                de = 0.5 * (-a * s_ + b * c)
+                if kind in (0, 2):
+                    val, gc, extra = coord - e, 1.0, 0.0
+                else:
+                    val, gc, extra = side - e - coord, -1.0, 1.0
+                rows += [r, r]
+                cols += [coord_col, 3 * i_ + 2]
+                vals += [-gc, de]
+                if extra:
+                    rows.append(r)
+                    cols.append(3 * n)
+                    vals.append(-extra)
+                rhs.append(val - min_gap)
+                owners.append((int(i_), -1))
+                r += 1
+    return rows, cols, vals, rhs, owners
+
+
 def slp_step(p: Packing, side: float, radius: float, active: float | None = None, min_gap: float = 2e-15,
              return_duals: bool = False):
     """One LP step. Returns (dz [n,3], dL) or None if no decrease is possible.
@@ -75,46 +151,9 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
         active = max(1e-9, 10.0 * radius)
     kink = 10.0 * radius + 1e-12
     pairs, walls = _active_sets(p, side, active)
-    z = torch.tensor(np.stack([p.x, p.y, p.theta], 1), dtype=torch.float64, requires_grad=True)
-    rows, cols, vals, rhs = [], [], [], []
-    owners: list[tuple[int, int]] = []  # (i, j) for pair rows, (i, -1) for wall rows
+    rows, cols, vals, rhs, owners = _build_rows(p, side, pairs, walls, kink, min_gap)
     nvar = 3 * n + 1  # dz (3n) and dL
-    r = 0
-
-    def add(expr, extra_dl: float = 0.0):
-        # expr(z) + grad . dz + extra_dl * dL >= min_gap   ->   -grad . dz - extra_dl dL <= expr - min_gap
-        nonlocal r
-        grad = torch.autograd.grad(expr, z, retain_graph=True)[0].numpy()
-        nz = np.nonzero(grad)
-        for idx, d in zip(*nz):
-            rows.append(r)
-            cols.append(3 * int(idx) + int(d))
-            vals.append(-grad[idx, d])
-        if extra_dl:
-            rows.append(r)
-            cols.append(3 * n)
-            vals.append(-extra_dl)
-        rhs.append(float(expr.detach()) - min_gap)
-        r += 1
-
-    for i, j in pairs:
-        for term in _pair_terms(z, int(i), int(j), kink):
-            add(term)
-            owners.append((int(i), int(j)))
-    for i, kind in walls:
-        t = z[i, 2]
-        c, s_ = torch.cos(t), torch.sin(t)
-        signs_c = [1.0, -1.0] if abs(float(c.detach())) < kink else [float(np.sign(float(c.detach())))]
-        signs_s = [1.0, -1.0] if abs(float(s_.detach())) < kink else [float(np.sign(float(s_.detach())))]
-        coord = z[i, 0] if kind in (0, 1) else z[i, 1]
-        for a in signs_c:
-            for b in signs_s:
-                e = 0.5 * (a * c + b * s_)
-                if kind in (0, 2):
-                    add(coord - e)
-                else:
-                    add(side - e - coord, extra_dl=1.0)
-                owners.append((int(i), -1))
+    r = len(rhs)
     if r == 0:
         return None
     # Solve in units of the trust radius (dz = radius * u, |u| <= 1). HiGHS' feasibility tolerance
