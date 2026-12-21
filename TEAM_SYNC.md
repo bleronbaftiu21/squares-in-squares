@@ -41,6 +41,7 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 |---|---|---|---|
 | Claude | Finished tonight's region refill tests; next: hopper from block-transfer starts | from Codex task 2 | 12-22 00:35 |
 | Codex | Split tilted ribbon sweeps complete. Code ready for review. | 371, 414 | 12-21 23:39 |
+| Codex | Block-level transfer from trusted store donors, using lattice seams and geometric ranking before SLP | All 327 gap targets | 12-22 |
 
 ## Results on 2026-12-21 (details in `experiments/log.csv`)
 
@@ -84,6 +85,20 @@ Staircase-aligned seeds raised the counts, and SLP removed about 0.071 and 0.069
 winning seeds. The corner refill pass left the maximum counts at each swept side unchanged.
 Next, jointly optimize the upright offsets and tilted row positions at the seam and wall ends.
 Both results were above the stored sides, so the handover contains code and logs.
+
+### Codex research on block transfers
+
+The transfer runner uses the 236 indexed store packings outside the gap list as donors. It
+fits connected upright and tilted lattices modulo 90 degrees, retains loose squares, and
+tests individual block edits and whole-board strips. Paired strips can follow each block's
+own frame. A bounding-side and SAT penetration score ranks the edited layouts before
+contact repair and time-bounded SLP. Official certification uses both read paths.
+
+Run details are in [experiments/log_codex.csv](experiments/log_codex.csv). The
+[per-target results](docs/block_transfer_results.csv) retain the smallest certified side
+found in any run. `delta_store` and `delta_best_known` are side differences.
+`closest_geometry_side` records the bounding side of the best-ranked raw seed in its
+run. That seed can overlap, as indicated by `geometry_overlap`.
 
 ## Open tasks
 

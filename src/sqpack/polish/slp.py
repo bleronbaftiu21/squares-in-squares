@@ -15,6 +15,8 @@ g = max_a |d . a| - s  (exact for shallow contacts, which is all that matters he
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 import torch
 from scipy.optimize import linprog
@@ -22,7 +24,6 @@ from scipy.sparse import coo_matrix
 
 from sqpack.core import geometry
 from sqpack.core.packing import Packing
-from sqpack.search.torch_engine import pair_penetration
 
 
 def _active_sets(p: Packing, side: float, active: float):
@@ -139,7 +140,7 @@ def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: flo
 
 
 def slp_step(p: Packing, side: float, radius: float, active: float | None = None, min_gap: float = 2e-15,
-             return_duals: bool = False):
+             return_duals: bool = False, time_limit: float | None = None):
     """One LP step. Returns (dz [n,3], dL) or None if no decrease is possible.
 
     Contacts whose clearance could close within one step are linearised, so the active threshold is
@@ -164,8 +165,10 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
     cost = np.zeros(nvar)
     cost[-1] = 1.0
     bounds = [(-1.0, 1.0)] * nvar
-    res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs",
-                  options={"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10})
+    options = {"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10}
+    if time_limit is not None:
+        options["time_limit"] = time_limit
+    res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs", options=options)
     if res.status != 0:
         return None
     if return_duals:
@@ -181,15 +184,21 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
     return u[:-1].reshape(n, 3) * radius, dl
 
 
-def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool = False):
+def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool = False,
+               seconds: float | None = None):
     """Iterate SLP steps. Returns (best packing, best float side)."""
     q = p.canonical()
     side = q.side()
     best = (q, side)
     rmax = radius
+    deadline = time.monotonic() + seconds if seconds is not None else None
     for it in range(iters):
+        remaining = deadline - time.monotonic() if deadline is not None else None
+        if remaining is not None and remaining <= 0:
+            break
         # margin ~ radius^2 absorbs the second-order error of the linearised contacts
-        step = slp_step(q, side, radius, min_gap=max(2e-15, 8.0 * radius * radius))
+        step = slp_step(q, side, radius, min_gap=max(2e-15, 8.0 * radius * radius),
+                        time_limit=remaining)
         if step is None:
             radius /= 4.0
             if radius < 1e-10:

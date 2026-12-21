@@ -63,9 +63,13 @@ def _sweep_pairs(boxes: np.ndarray, order: np.ndarray) -> np.ndarray:
 
 def candidate_pairs(corner_arr: np.ndarray, pad: float = AABB_PAD) -> np.ndarray:
     """Pairs (i, j) whose padded AABBs overlap — the same pairs the official metric tests."""
-    if corner_arr.shape[0] < 2:
+    return aabb_candidate_pairs(aabbs(corner_arr, pad))
+
+
+def aabb_candidate_pairs(boxes: np.ndarray) -> np.ndarray:
+    """Sweep precomputed boxes in xmin, ymin, xmax, ymax order."""
+    if boxes.shape[0] < 2:
         return np.empty((0, 2), dtype=np.int64)
-    boxes = aabbs(corner_arr, pad)
     order = np.argsort(boxes[:, 0], kind="stable")
     return _sweep_pairs(boxes, order)
 

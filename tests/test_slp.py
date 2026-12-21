@@ -35,3 +35,11 @@ def test_step_keeps_feasibility_small_radius():
     assert dl < 0
     q = Packing(p.x + dz[:, 0], p.y + dz[:, 1], p.theta + dz[:, 2])
     assert _worst_overlap(q) < 0
+
+
+def test_polish_returns_initial_packing_if_out_of_time():
+    p = dilate(grid(9), 3.0, 3.02).canonical()
+    q, side = slp_polish(p, seconds=0)
+    np.testing.assert_allclose(q.x, p.x)
+    np.testing.assert_allclose(q.y, p.y)
+    assert side == p.side()
