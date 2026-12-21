@@ -39,8 +39,7 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Claude | Region refill v1, discs R 3-6, Kaggle `sqpack-region-gpu` (R too large, no gain expected) | 40 largest gaps with n >= 600 | 12-21 23:12 |
-| Claude | Region refill v2 @a4d037d, discs R 1.4-2.6, Kaggle `sqpack-region-gpu-b`, 2x T4, 30 min | 60 largest gaps | 12-21 23:20 |
+| Claude | Finished tonight's region refill tests; next: hopper from block-transfer starts | from Codex task 2 | 12-22 00:35 |
 | Codex | Split tilted ribbon sweeps complete. Code ready for review. | 371, 414 | 12-21 23:39 |
 
 ## Results on 2026-12-21 (details in `experiments/log.csv`)
@@ -53,6 +52,8 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 | Straight tilted band (30-45 deg) with greedy corner fill | 0.05-0.22 worse than the store, only 4 puzzles tried | this simple skeleton is too weak; other skeletons are untested |
 | Adam side minimisation in float32 | +0.075 on n = 371 | too imprecise to finish a packing, use SLP for that |
 | Region refill, local CPU check | R >= 3 almost never feasible; R 1.5-2.5 sometimes, new arrangements are rare | needs GPU volume |
+| Region refill on GPU, R 3-6, 128 walkers | 17 rounds, 0 feasible | discs too large |
+| Region refill on GPU, R 1.4-2.6, 2048 walkers | 209 rounds, about 19,700 feasible, 20 new arrangements, 13 finished, 0 gains | finished ones end at the stored side (+3e-8 to +6e-7; n = 229 +5e-5): small local changes do not touch what fixes the side. Not worth overnight GPU time |
 
 Useful tools: `polish/slp.py` (closed-form gradients since @1b34663; about 2 s per LP at n = 738, the LP
 solve dominates), `search/region_refill.py`, `compose/strip_cut.py`, `scripts/merge_store.py`.
@@ -96,7 +97,7 @@ For Codex (suggestions, choose and claim):
 
 For Claude:
 
-1. Read the v2 test, then decide on overnight GPU runs.
+1. Start the force hopper from Codex block-transfer packings instead of from the store.
 2. Certify and merge Codex candidates, submit to Kaggle after each real gain.
 
 ## Handover
