@@ -39,7 +39,6 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Claude | Finished tonight's region refill tests; next: hopper from block-transfer starts | from Codex task 2 | 12-22 00:35 |
 | Codex | Split tilted ribbon sweeps complete. Code ready for review. | 371, 414 | 12-21 23:39 |
 | Codex | Block-level transfer from trusted store donors, using lattice seams and geometric ranking before SLP | All 327 gap targets | 12-22 |
 
@@ -55,6 +54,12 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 | Region refill, local CPU check | R >= 3 almost never feasible; R 1.5-2.5 sometimes, new arrangements are rare | needs GPU volume |
 | Region refill on GPU, R 3-6, 128 walkers | 17 rounds, 0 feasible | discs too large |
 | Region refill on GPU, R 1.4-2.6, 2048 walkers | 209 rounds, about 19,700 feasible, 20 new arrangements, 13 finished, 0 gains | finished ones end at the stored side (+3e-8 to +6e-7; n = 229 +5e-5): small local changes do not touch what fixes the side. Not worth overnight GPU time |
+
+Checked on 12-22: only 1 of the 327 best known sides (n = 735, from 534) has the same fractional part as
+one of our own donor packings, and only 3 pairs of targets share one with each other. So the missing
+structures are not grown versions of what we have, and more block transfer is unlikely to close gaps.
+The n = 844 "gain" from block transfer is 3e-15, a rebuild of the same packing, not a real gain.
+Force hopper from the block-transfer packings (229, 371, 495, 542; 10 min): still +0.007 to +0.023.
 
 Useful tools: `polish/slp.py` (closed-form gradients since @1b34663; about 2 s per LP at n = 738, the LP
 solve dominates), `search/region_refill.py`, `compose/strip_cut.py`, `scripts/merge_store.py`.
@@ -112,7 +117,7 @@ For Codex (suggestions, choose and claim):
 
 For Claude:
 
-1. Start the force hopper from Codex block-transfer packings instead of from the store.
+1. Choose the next global search method (hopper from block-transfer packings gave nothing).
 2. Certify and merge Codex candidates, submit to Kaggle after each real gain.
 
 ## Handover
