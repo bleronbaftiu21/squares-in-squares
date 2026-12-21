@@ -6,8 +6,8 @@ One round for packing p in [0, S]^2 (S = stored side + slack):
 2. W walkers each place the k free squares uniformly at random in the disc with random angles;
 3. batched Adam on the free squares only (pairs with at least one free square, walls), with a
    shrinking learning rate, until the walker is overlap-free with clearance ``margin``;
-4. feasible walkers are ranked by how far a short joint (all squares, float32) side minimisation
-   can push them; the best ones go to the exact float64 repair + SLP descent on the CPU.
+4. feasible walkers whose arrangement differs from the original (``novel``) go to the exact float64
+   repair + SLP descent on the CPU.
 
 Unlike the small kicks of ``lp_hopper`` this changes the local structure (which squares are
 tilted, how a band crosses the region), which is what the frontier packings differ by.
@@ -21,7 +21,7 @@ import numpy as np
 import torch
 
 from sqpack.core.packing import Packing
-from sqpack.search.torch_engine import PackingSearch, joint_minimize, pair_penetration
+from sqpack.search.torch_engine import pair_penetration
 
 
 def _free_pairs(n: int, free: np.ndarray, device):
@@ -64,30 +64,51 @@ def refill(p: Packing, side: float, centre, radius: float, walkers: int, gen: to
     py = (centre[1] + r * torch.sin(a)).clamp(0.5, side - 0.5)
     th = (math.pi / 2) * torch.rand((walkers, k), generator=gen, device=device)
     z[:, free_t, 0], z[:, free_t, 1], z[:, free_t, 2] = px, py, th
-    pi, pj = _free_pairs(n, free, device)
+    # Only squares that a free one can reach matter: free squares are kept within ``reach`` of the
+    # disc, so fixed squares further out than reach + sqrt(2) are never touched.
+    reach = 0.5
+    near = np.nonzero(d2 <= (radius + reach + 1.5) ** 2)[0]
+    near_t = torch.as_tensor(near, device=device)
+    loc = {int(v): a for a, v in enumerate(near)}
+    free_l = torch.as_tensor([loc[int(v)] for v in free], device=device)
+    pi, pj = _free_pairs(near.size, free_l.cpu().numpy(), device)
+    zfix = z[:, near_t, :].clone()
     zf = z[:, free_t, :].clone().requires_grad_(True)
+    cxy = torch.tensor(centre, dtype=dt, device=device)
     opt = torch.optim.Adam([zf], lr=lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=lr * 1e-3)
-    zfix = z.detach()
     for _ in range(steps):
         opt.zero_grad(set_to_none=True)
-        zz = zfix.index_copy(1, free_t, zf)
-        loss, _ = _loss(zz, side, margin, pi, pj, free_t)
-        loss.sum().backward()
+        loss, _ = _loss(zfix.index_copy(1, free_l, zf), side, margin, pi, pj, free_l)
+        out = torch.relu((zf[..., :2] - cxy).norm(dim=-1) - radius - reach)
+        (loss.sum() + (out ** 2).sum()).backward()
         opt.step()
         sched.step()
     with torch.no_grad():
-        zz = zfix.index_copy(1, free_t, zf.detach())
-        _, mv = _loss(zz, side, 0.0, pi, pj, free_t)
-    return zz, mv <= 0, free
+        _, mv = _loss(zfix.index_copy(1, free_l, zf.detach()), side, 0.0, pi, pj, free_l)
+        out = ((zf[..., :2] - cxy).norm(dim=-1) - radius - reach).amax(1)
+        z[:, free_t, :] = zf.detach()
+    return z, (mv <= 2e-6) & (out <= 1e-3), free
 
 
-def rank_feasible(z: torch.Tensor, ok: torch.Tensor, side: float, steps: int = 150):
-    """Short joint side minimisation (float32) of the feasible walkers; returns (indices, sides)."""
-    idx = torch.nonzero(ok).flatten()
-    if idx.numel() == 0:
-        return idx, torch.empty(0)
-    eng = PackingSearch(z.shape[1], str(z.device), z.dtype)
-    _, sides, _ = joint_minimize(eng, z[idx], side, mus=(1e3, 1e4, 1e5), steps_per_mu=steps, lr=2e-3)
-    order = torch.argsort(sides)
-    return idx[order], sides[order]
+def novel(z: torch.Tensor, ok: torch.Tensor, free, orig: np.ndarray, tol: float = 0.08) -> list[int]:
+    """Feasible walkers whose refilled squares differ from ``orig`` and from each other.
+
+    Compared as sets: order does not matter and angles count modulo 90 degrees.
+    """
+    ref = [orig[free]]
+    out = []
+    zc = z[:, torch.as_tensor(free, device=z.device), :].cpu().numpy()
+    for w in torch.nonzero(ok).flatten().tolist():
+        a = zc[w]
+        new = True
+        for b in ref:
+            d = np.hypot(a[:, None, 0] - b[None, :, 0], a[:, None, 1] - b[None, :, 1])
+            t = np.abs(np.mod(a[:, None, 2] - b[None, :, 2] + math.pi / 4, math.pi / 2) - math.pi / 4)
+            if np.maximum(d, t).min(1).max() < tol:
+                new = False
+                break
+        if new:
+            ref.append(a)
+            out.append(w)
+    return out

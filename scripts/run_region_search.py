@@ -4,8 +4,8 @@
 
 The GPU (or CPU, if no CUDA) keeps producing candidates: for a target n it cuts a random disc
 (radius --rmin..--rmax) out of the stored packing dilated by --slack, re-places the disc's squares
-at random in --walkers walkers, repairs them, and ranks the feasible walkers by a short joint side
-minimisation. The best walker of each round goes to a CPU worker for the exact float64 repair and
+at random in --walkers walkers, repairs them, and keeps the feasible walkers whose arrangement is new
+(see ``novel``). Up to four new arrangements per round go to a CPU worker for the exact float64 repair and
 SLP descent; improvements are offered to the store (official certification) and later rounds start
 from them. Use a different --seed per notebook.
 """
@@ -62,11 +62,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", required=True)
     ap.add_argument("--hours", type=float, default=1.0)
-    ap.add_argument("--walkers", type=int, default=64)
-    ap.add_argument("--rmin", type=float, default=3.0)
-    ap.add_argument("--rmax", type=float, default=6.0)
-    ap.add_argument("--slack", type=float, default=0.01)
-    ap.add_argument("--steps", type=int, default=1500)
+    ap.add_argument("--walkers", type=int, default=2048)
+    ap.add_argument("--rmin", type=float, default=1.4)
+    ap.add_argument("--rmax", type=float, default=2.6)
+    ap.add_argument("--slack", type=float, default=0.004)
+    ap.add_argument("--steps", type=int, default=600)
     ap.add_argument("--workers", type=int, default=max(1, mp.cpu_count() - 1))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--store", default="data/store/best")
@@ -75,7 +75,7 @@ def main() -> None:
     import torch
 
     from sqpack.search.lp_hopper import dilate
-    from sqpack.search.region_refill import rank_feasible, refill
+    from sqpack.search.region_refill import novel, refill
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     exp_id = new_exp_id()
@@ -89,7 +89,8 @@ def main() -> None:
     print(f"{exp_id}: region refill on {len(targets)} puzzles, device {device}, {args.workers} CPU workers",
           flush=True)
     improved: dict[int, float] = {}
-    rounds = feasible = finished = 0
+    diffs: list[float] = []  # finished side minus stored side, shows how close the new structures get
+    rounds = feasible = fresh = finished = 0
     ctx = mp.get_context("spawn")
     pending = []
     with ctx.Pool(args.workers) as pool:
@@ -102,6 +103,8 @@ def main() -> None:
                     continue
                 n, q, side, dt = res.get()
                 finished += 1
+                diffs.append(side - store.side(n))
+                print(f"  finish n={n}: {side - store.side(n):+.3e} ({dt:.0f}s)", flush=True)
                 if q is not None and side < store.side(n) - 1e-12:
                     r = store.offer(q, exp_id, source=f"region_refill:{exp_id}")
                     if r.accepted:
@@ -116,18 +119,20 @@ def main() -> None:
             p = store.packing(n).canonical()
             side0 = store.side(n)
             q = dilate(p, side0, side0 + args.slack)
-            c = int(rng.integers(q.n))
+            quarter = np.mod(q.theta, np.pi / 2)
+            tilted = np.nonzero(np.minimum(quarter, np.pi / 2 - quarter) > 1e-3)[0]
+            c = int(rng.choice(tilted)) if tilted.size else int(rng.integers(q.n))
             centre = (float(q.x[c]), float(q.y[c]))
             radius = float(rng.uniform(args.rmin, args.rmax))
             z, ok, free = refill(q, side0 + args.slack, centre, radius, args.walkers, gen, device, steps=args.steps)
-            idx, sides = rank_feasible(z, ok, side0 + args.slack)
-            if idx.numel() == 0:
-                continue
-            feasible += 1
-            zc = z[int(idx[0])].detach().cpu().numpy().astype(np.float64)
-            pending.append(pool.apply_async(_finish, ((n, zc, side0 + args.slack),)))
+            new = novel(z, ok, free, np.stack([q.x, q.y, q.theta], 1))
+            feasible += int(ok.sum())
+            for w in new[:4]:
+                fresh += 1
+                zc = z[w].detach().cpu().numpy().astype(np.float64)
+                pending.append(pool.apply_async(_finish, ((n, zc, side0 + args.slack),)))
             if rounds % 20 == 0:
-                print(f"  round {rounds}: feasible {feasible}, finished {finished}, improved {len(improved)}, "
+                print(f"  round {rounds}: feasible {feasible}, novel {fresh}, finished {finished}, improved {len(improved)}, "
                       f"{(time.time() - t0) / 60:.0f} min", flush=True)
         for res in pending:  # let the last jobs finish briefly
             try:
@@ -147,7 +152,8 @@ def main() -> None:
         "runtime_s": round(time.time() - t0, 1), "n_improved": len(improved),
         "score_before": f"{before:.10f}", "score_after": f"{after:.10f}",
         "delta": f"{after - before:.10f}", "git_commit": git_commit(),
-        "notes": f"rounds {rounds}, feasible {feasible}, finished {finished}",
+        "notes": (f"rounds {rounds}, feasible {feasible}, novel {fresh}, finished {finished}, "
+                  f"best diff {min(diffs, default=float('inf')):+.2e}"),
     })
 
 
