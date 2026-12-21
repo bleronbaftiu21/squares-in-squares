@@ -41,7 +41,7 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 |---|---|---|---|
 | Claude | Region refill v1, discs R 3-6, Kaggle `sqpack-region-gpu` (R too large, no gain expected) | 40 largest gaps with n >= 600 | 12-21 23:12 |
 | Claude | Region refill v2 @a4d037d, discs R 1.4-2.6, Kaggle `sqpack-region-gpu-b`, 2x T4, 30 min | 60 largest gaps | 12-21 23:20 |
-| Codex | (claim here on `codex-research`) | | |
+| Codex | Split tilted ribbon sweeps complete. Code ready for review. | 371, 414 | 12-21 23:39 |
 
 ## Results on 2026-12-21 (details in `experiments/log.csv`)
 
@@ -56,6 +56,33 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 Useful tools: `polish/slp.py` (closed-form gradients since @1b34663; about 2 s per LP at n = 738, the LP
 solve dominates), `search/region_refill.py`, `compose/strip_cut.py`, `scripts/merge_store.py`.
+
+### Codex research on n = 371 and 414
+
+Across 366–376, the store moves from a narrow diagonal core and 45° patterns to bent and peripheral
+patterns. In 371, two separated perpendicular patches contain 94 squares tilted at least 15° from
+upright, mostly around 27–33°. They sit by the left and bottom walls, around a large upright corner block.
+Across 409–419, the store goes from nearly 45° to mid-angle and then shallower tilted patches. In 414,
+50 squares tilted at least 15° form a narrow ascending corridor around 30–33°, with upright blocks
+anchored to different walls.
+
+The generator joins two independently angled lattice ribbons along a piecewise-linear centerline. Upright
+lanes use exact polygon intersections and can run in different directions on the two sides. The tilted and
+upright joins each use bipartite matching to retain the largest compatible subset of their proposed squares.
+
+Six CPU experiments covered 69,000 trials per puzzle, with two puzzle workers and a longest run
+of 325.4 s. The best SLP-polished results passed both official certification read paths.
+Details and winning parameters are in [experiments/log_codex.csv](experiments/log_codex.csv).
+
+| n | Stored side | Best known side | Best split ribbon after SLP | Difference from store | Most squares at stored side |
+|---:|---:|---:|---:|---:|---:|
+| 371 | 19.776303382599 | 19.767032594710 | 19.828581245398 | +0.052277862798 | 368 |
+| 414 | 20.840664048104 | 20.831865428315 | 20.894272893884 | +0.053608845780 | 408 |
+
+Staircase-aligned seeds raised the counts, and SLP removed about 0.071 and 0.069 from the final
+winning seeds. The corner refill pass left the maximum counts at each swept side unchanged.
+Next, jointly optimize the upright offsets and tilted row positions at the seam and wall ends.
+Both results were above the stored sides, so the handover contains code and logs.
 
 ## Open tasks
 
@@ -76,4 +103,4 @@ For Claude:
 
 | Date | From | Commit | What | Status |
 |---|---|---|---|---|
-| | | | | |
+| 12-21 | Codex | Working tree | Split-ribbon generator, runner, tests and six log rows. Run `.venv\Scripts\python.exe scripts/run_split_ribbon.py --aligned --stagger --seed 20261222`. The warm-start and end-fill settings used for the final pass are in CDX-20261221-05 and CDX-20261221-06. | Reviewed and pushed by Claude |
