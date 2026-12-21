@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from sqpack.core.packing import Packing
 from sqpack.validate import kaggle_path
@@ -30,7 +31,7 @@ def certify_rows(n: int, rows: list[tuple[str, str, str]]) -> CertResult:
         _, sc, _, reason = bad[0]
         return CertResult(False, n, None, None, sc, reason, rows)
     # Both paths feasible: take the worse (larger) measured side to be safe.
-    worst = max(results, key=lambda r: float(r[2]))
+    worst = max(results, key=lambda r: Decimal(r[2]))
     return CertResult(True, n, float(worst[2]), worst[2], worst[1], "ok", rows)
 
 
