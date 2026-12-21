@@ -11,6 +11,7 @@ dist/
 # Experiment run folders are local; only the log is tracked
 experiments/*
 !experiments/log.csv
+!experiments/log_codex.csv
 !experiments/.gitkeep
 
 # Generated submissions and metric side outputs
