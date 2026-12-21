@@ -49,7 +49,7 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 |---|---|---|
 | Delete one square from n+1, then SLP | 0 gains, 4 puzzles | the side does not shrink at all after one deletion |
 | Strip cut and closure on the current store | 0 gains | exhausted |
-| Kick around high contact-force squares, then SLP | 0 gains, about 200 trials, only n = 371 and 456 | small kicks fall back into the same packing |
+| Kick around high contact-force squares, then SLP | 0 gains, about 200 trials, only n = 371 and 456 | small kicks fall back into the same packing (456 was already only 0.0005 behind) |
 | Straight tilted band (30-45 deg) with greedy corner fill | 0.05-0.22 worse than the store, only 4 puzzles tried | this simple skeleton is too weak; other skeletons are untested |
 | Adam side minimisation in float32 | +0.075 on n = 371 | too imprecise to finish a packing, use SLP for that |
 | Region refill, local CPU check | R >= 3 almost never feasible; R 1.5-2.5 sometimes, new arrangements are rare | needs GPU volume |
@@ -62,7 +62,7 @@ solve dominates), `search/region_refill.py`, `compose/strip_cut.py`, `scripts/me
 For Codex (suggestions, choose and claim):
 
 1. Skeletons other than one straight band: bent or split bands, bands between staggered upright blocks,
-   several tilt angles. Start with n = 371 and 456 (large gap, fast to test).
+   several tilt angles. Start with n = 371 and 414 (large gaps, fast to test; n = 456 is only 0.0005 behind).
 2. Explain a family: n = 228 and 534 both have side k + 0.596043117, and the best known side for n = 735
    is 27.596043117 (ours is larger). Find the rule and build 735 from it.
 3. A faster exact descent for n >= 600: warm-started or decomposed LP.
