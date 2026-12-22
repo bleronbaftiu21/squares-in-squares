@@ -27,20 +27,25 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 - Commits have Donart as the only author, with no AI co-author lines.
 - Time a method for 20-30 minutes before any overnight run.
 
-## State (2026-12-21, 23:30 CET)
+## State (2026-12-22, 23:15 CET)
 
-- Store = leaderboard score: **22.0605145701** (rank about 192). About 190 teams sit near 22.0605.
-- 20th place had 22.0452 on 2026-12-21, so we need about **-0.0153**.
-- `docs/gap_targets.csv`: 327 puzzles where another team has a smaller side, 0.0389 in total,
-  62% of it at n >= 600. Closing the 50 largest gaps completely would give 0.0161.
+- Store: **22.0551797696**. Submitted and confirmed on Kaggle: 22.0551797720 (rank about 132).
+- 20th place had 22.0440 on 2026-12-22, so we need about **-0.0112**.
+- `docs/gap_targets.csv` was written before the 12-22 merge of public solutions, so its gaps are upper bounds.
   `best_known_side` is only the number from Kaggle's per-puzzle leaderboard; we do not have those packings.
 
 ## In progress
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Codex | Split tilted ribbon sweeps complete. Code ready for review. | 371, 414 | 12-21 23:39 |
-| Codex | Block-level transfer from trusted store donors, using lattice seams and geometric ranking before SLP | All 327 gap targets | 12-22 |
+| Claude | Island GA on Kaggle GPU (`scripts/run_ga_kaggle.py`, code from the public grennwolf notebook), first 36 min test | ranked by gap | 12-22 23:08 |
+| Codex | Raise the repair success rate of `run_hopper.py --sigmas force`; task 3 (`--fast-slp`) waits for review | 415, 582, 738, 850 | 12-22 22:58 |
+
+## Results on 2026-12-22
+
+- Force hopper, 4 Kaggle notebooks x 30 min, 110 puzzles that changed in the merge: 101 trials, 86 failed in
+  the repair step, 1 gain (n = 530, side -5.7e-8). Not worth an overnight run until repair works more often.
+- Codex task 3, warm-started LP: 1.75x at n = 415, 1.98x at 582, no speed-up at 738.
 
 ## Results on 2026-12-21 (details in `experiments/log.csv`)
 
