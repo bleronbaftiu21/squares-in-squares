@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE = [
-    "src", "scripts", "tests", "data/store/best", "experiments/log.csv",
+    "src", "scripts", "tests", "third_party", "docs/gap_targets.csv", "data/store/best",
+    "experiments/log.csv",
     "pyproject.toml", "requirements.txt", "README.md",
 ]
 SKIP_PARTS = {"__pycache__", ".pytest_cache"}

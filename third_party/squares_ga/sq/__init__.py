@@ -1,0 +1,2 @@
+"""Minimal geometry / LP helpers for the notebook (from the team's sq package): core = square geometry (bounding side, minimum
+gap via separating axes, numba), lp = exact contact LP that shrinks the box at fixed angles (scipy HiGHS), bank = start store."""
