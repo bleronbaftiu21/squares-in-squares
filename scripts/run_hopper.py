@@ -44,14 +44,17 @@ def _work(job):
     import torch
 
     torch.set_num_threads(1)
-    from sqpack.search.lp_hopper import trial
+    from sqpack.search.lp_hopper import force_trial, trial
 
     rng = np.random.default_rng(seed)
-    slack = max(1e-2, 5.0 * sigma)
-    iters = min(800, int(400 * max(1.0, slack / 1e-2)))
     t0 = time.time()
     try:
-        q, side = trial(packing, side0, rng, slack=slack, pos_sigma=sigma, slp_iters=iters)
+        if sigma == "force":
+            q, side = force_trial(packing, side0, rng)
+        else:
+            slack = max(1e-2, 5.0 * sigma)
+            iters = min(800, int(400 * max(1.0, slack / 1e-2)))
+            q, side = trial(packing, side0, rng, slack=slack, pos_sigma=sigma, slp_iters=iters)
     except Exception as exc:  # a numerical failure in one trial must not stop the run
         return n, sigma, None, float("inf"), time.time() - t0, repr(exc)
     return n, sigma, q, side, time.time() - t0, ""
@@ -60,7 +63,8 @@ def _work(job):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", default=DEFAULT_TARGETS)
-    ap.add_argument("--sigmas", default="0.003,0.006,0.01")
+    ap.add_argument("--sigmas", default="0.003,0.006,0.01",
+                    help="kick sizes; 'force' kicks around squares with high contact force")
     ap.add_argument("--workers", type=int, default=max(1, mp.cpu_count()))
     ap.add_argument("--hours", type=float, default=1.0)
     ap.add_argument("--seed", type=int, default=0, help="use a different seed per parallel run")
@@ -70,7 +74,7 @@ def main() -> None:
     exp_id = new_exp_id()
     store = BestStore(args.store)
     targets = [n for n in parse_list(args.n) if store.packing(n) is not None]
-    sigmas = [float(s) for s in args.sigmas.split(",")]
+    sigmas = [s if s == "force" else float(s) for s in args.sigmas.split(",")]
     before = store.total_score()
     t0 = time.time()
     deadline = t0 + args.hours * 3600
@@ -124,7 +128,7 @@ def main() -> None:
         "runtime_s": round(time.time() - t0, 1), "n_improved": len(set(improved)),
         "score_before": f"{before:.10f}", "score_after": f"{after:.10f}",
         "delta": f"{after - before:.10f}", "git_commit": git_commit(),
-        "notes": json.dumps({n: f"{g:+.1e}" for n, g in best_gap.items()}),
+        "notes": json.dumps({n: f"{g:+.1e}" for n, g in best_gap.items() if g < 1}),
     })
 
 if __name__ == "__main__":

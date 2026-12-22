@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 
 from sqpack.core.packing import Packing
-from sqpack.polish.slp import slp_polish
+from sqpack.polish.slp import contact_forces, slp_polish
 from sqpack.search.torch_engine import polish_to_packing
 
 
@@ -58,4 +58,26 @@ def trial(p: Packing, side0: float, rng: np.random.Generator, slack: float = 1e-
     if rep is None:
         return None, float("inf")
     q, side = slp_polish(rep, iters=slp_iters, radius=slack / 5, verbose=verbose)
+    return q, side
+
+
+def force_trial(p: Packing, side0: float, rng: np.random.Generator, slp_iters: int = 80,
+                slacks=(2e-3, 5e-3, 1e-2), sigmas=(0.01, 0.03, 0.08), radius_range=(1.5, 3.5),
+                ) -> tuple[Packing | None, float]:
+    """Kick the disc around a square picked by contact force: those squares hold the side."""
+    slack = float(rng.choice(slacks))
+    sigma = float(rng.choice(sigmas))
+    force = contact_forces(p.canonical())
+    weights = force / force.sum() if force.sum() > 0 else None
+    q = dilate(p, side0, side0 + slack)
+    c = int(rng.choice(q.n, p=weights))
+    idx = np.nonzero((q.x - q.x[c]) ** 2 + (q.y - q.y[c]) ** 2 <= rng.uniform(*radius_range) ** 2)[0]
+    z = np.stack([q.x, q.y, q.theta], 1)
+    z[idx] += rng.normal(0, sigma, (idx.size, 3))
+    rep = polish_to_packing(z, side0 + slack)
+    if rep is None:
+        return None, float("inf")
+    q, side = slp_polish(rep, iters=slp_iters, radius=slack / 4)
+    if side < side0 + 1e-4:  # close enough to be worth finishing
+        q, side = slp_polish(q, iters=300, radius=1e-5)
     return q, side
