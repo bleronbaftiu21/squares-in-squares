@@ -21,14 +21,15 @@ def git_commit() -> str:
         return "nogit"
 
 
-def new_exp_id(log_path: str | Path = "experiments/log.csv") -> str:
+def new_exp_id(log_path: str | Path = "experiments/log.csv", *, namespace: str = "EXP") -> str:
     today = datetime.now(UTC).strftime("%Y%m%d")
+    prefix = f"{namespace}-{today}-"
     count = 0
     p = Path(log_path)
     if p.exists():
         with open(p, newline="") as f:
-            count = sum(1 for r in csv.DictReader(f) if r["exp_id"].startswith(f"EXP-{today}-"))
-    return f"EXP-{today}-{count + 1:02d}"
+            count = sum(1 for r in csv.DictReader(f) if r["exp_id"].startswith(prefix))
+    return f"{prefix}{count + 1:02d}"
 
 
 def log_run(row: dict, log_path: str | Path = "experiments/log.csv") -> None:

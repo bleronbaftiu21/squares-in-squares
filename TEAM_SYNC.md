@@ -38,14 +38,15 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Claude | Island GA on Kaggle GPU (`scripts/run_ga_kaggle.py`, code from the public grennwolf notebook), first 36 min test | ranked by gap | 12-22 23:08 |
-| Codex | Raise the repair success rate of `run_hopper.py --sigmas force`; task 3 (`--fast-slp`) waits for review | 415, 582, 738, 850 | 12-22 22:58 |
+| Claude | Force hopper with the new local repair, 4 Kaggle notebooks x 30 min, kick 0.01 against 0.03 | 110 puzzles changed on 12-22 | 12-23 01:00 |
 
 ## Results on 2026-12-22
 
-- Force hopper, 4 Kaggle notebooks x 30 min, 110 puzzles that changed in the merge: 101 trials, 86 failed in
-  the repair step, 1 gain (n = 530, side -5.7e-8). Not worth an overnight run until repair works more often.
-- Codex task 3, warm-started LP: 1.75x at n = 415, 1.98x at 582, no speed-up at 738.
+- Force hopper with the old repair, 4 Kaggle notebooks x 30 min, 110 puzzles that changed in the merge: 101 trials,
+  86 failed in the repair step, 1 gain (n = 530, side -5.7e-8).
+- Codex tasks 3 and 4 (warm-started LP, local repair) are merged into `main`.
+- Island GA on Kaggle T4 x2 (`scripts/run_ga_kaggle.py`, public grennwolf code), 36 min, 12 workers, 100 % GPU:
+  38 puzzles visited for about 45 generations each, all 38 still behind the best known side, 0 finds.
 
 ## Results on 2026-12-21 (details in `experiments/log.csv`)
 
@@ -110,6 +111,102 @@ found in any run. `delta_store` and `delta_best_known` are side differences.
 `closest_geometry_side` records the bounding side of the best-ranked raw seed in its
 run. That seed can overlap, as indicated by `geometry_overlap`.
 
+### Codex research on force-hopper descent
+
+The store snapshot was `b1d8bd2` with score 22.0551797720. The default force kick repaired
+3 of 12 fixed trials (seeds 0–2 at n = 415, 582, 738 and 850). All six default kicks at
+n = 738 and 850 failed repair. I used the same force sampling and repair with sigma
+0.0001 and slack 0.005 to make paired descent cases at those sizes. The benchmark
+certifies both read paths and times descent separately from repair and certification.
+
+The opt-in solver reuses a simplex basis across contact linearizations with compatible
+row statuses. It drops linear rows that hold over the entire trust box, including
+alternate absolute-value branches whose sign cannot switch within the step. The full
+packing still goes through the existing geometric acceptance test.
+
+```powershell
+.venv\Scripts\python.exe scripts/run_hopper.py --n 738,850 --sigmas force --fast-slp --workers 3
+.venv\Scripts\python.exe scripts/benchmark_force_descent.py --n 738 850 --seeds 0 --slacks 0.005 --sigmas 0.0001 --compare --output experiments/slp_replay.csv
+```
+
+The fast hopper saves certified gains of at least 1e-9 in `data/candidates/` and logs
+to `experiments/log_codex.csv`. The per-trial measurements are in
+[docs/slp_force_benchmark.csv](docs/slp_force_benchmark.csv).
+
+| n | Baseline descent | Fast descent | Certified side versus baseline |
+|---:|---:|---:|---:|
+| 415 | 205.30 s | 117.29 s, warm prototype | +2.56e-10 |
+| 582 | 67.62 s | 34.08 s, screened warm | within 2e-15 |
+| 738 | 869.94 s | 913.11 s, warm prototype | −9.27e-8 |
+| 850 | 338.26 s | screened warm exceeded the baseline and was stopped | hybrid IPM pilot took 129.27 s and finished +1.77e-8 |
+
+These rows use one repaired seed per size. Four of five completed warm-prototype
+comparisons met the 1e-9 side threshold. The exception was the lighter n = 415 kick
+(+7.89e-7). No trial improved the store by 1e-9. Task 3 remains open for a substantial
+large-n speedup. The logs record the rejected restricted-angle and interior-point
+pilots. Try rank-safe basis repair on cached successful kicks to compare the LPs
+without rerunning repair.
+
+### Codex research on force-kick repair
+
+On the `b1d8bd2` store, the old float64 repair rejected mild kicks at n = 582, 738
+and 850 because it required a zero penalty at twice the requested clearance.
+At slack and sigma 0.01, the n = 738 and 850 runs stopped after 104–121 L-BFGS
+iterations with positive clearance and residuals around 1e-15. Every diagnostic
+run stopped before the 1,000-iteration cap. The n = 850 seed from the old default
+distribution also showed a genuine overlap of about 8.4e-10 after optimization.
+
+Force mode now moves only squares in the kicked disc plus a 1.5-unit margin,
+with a 3.0-unit margin retry. The optimizer reuses a sparse graph of all pairs
+that could meet within its movement bounds. It targets 1e-7 clearance locally,
+accepts a residual small enough to retain a positive gap, and checks the whole
+packing before SLP. Workers cache force weights by packing coordinates.
+
+The repair sweep used seeds 0–5, slack 0.005/0.01/0.02, sigma 0.01/0.03/0.08 and
+fixed radii 1.5 and 3.0. Pooled across the grid, repair succeeded in 139/144,
+135/144 and 3/144 kicks, respectively, with mean repair times of 0.41 s, 0.84 s
+and 7.23 s. The table shows the selected slack and sigma, 0.005 and 0.01. The
+0.005 slack already repaired 46/48 kicks and starts descent closer to the store
+side than the larger slack settings. The production radius is uniform from
+1.5 to 3.0. Times exclude the force LP.
+[Full repair sweep](docs/force_repair_sweep.csv).
+
+| n | Radius 1.5, repaired and mean seconds | Radius 3.0, repaired and mean seconds |
+|---:|---:|---:|
+| 415 | 6/6, 0.31 s | 6/6, 0.36 s |
+| 582 | 6/6, 0.32 s | 6/6, 0.23 s |
+| 738 | 5/6, 0.99 s | 5/6, 1.07 s |
+| 850 | 6/6, 0.11 s | 6/6, 0.19 s |
+
+```powershell
+.venv\Scripts\python.exe scripts/run_hopper.py --n 415,582,738,850 --sigmas force --fast-slp --workers 3 --hours 0.5
+.venv\Scripts\python.exe scripts/benchmark_force_descent.py --seeds 0 1 2 3 4 5 --slacks 0.005 0.01 0.02 --sigmas 0.01 0.03 0.08 --sweep-radii 1.5 3.0 --output experiments/repair_replay.csv
+```
+
+In force mode, the runner logs to `experiments/log_codex.csv` and saves certified
+gains of at least 1e-9 to `data/candidates/`. The fast option enables basis reuse
+at n = 415, where one matched replay was 9.4 s faster and certified 2.7e-6
+smaller. At n = 582, the three matched fast descents took 242.3 s in total
+against 184.7 s for standard SLP. Standard SLP also serves the larger sizes.
+
+The throughput comparison uses the Task 3 default-kick baseline and the Task 4
+production defaults on the same store snapshot. Each rate divides certified
+descents by summed one-worker wall time for repair and descent, including
+failed repairs. Certification time is excluded. These are short fixed-seed
+samples, with one to three timed trials per size and configuration.
+[Per-trial results](docs/force_repair_descents.csv).
+
+| n | Repaired before | Repaired after | Descents/core-hour before | Descents/core-hour after |
+|---:|---:|---:|---:|---:|
+| 415 | 1/3 | 1/1 | 11.25 | 13.14 |
+| 582 | 2/3 | 3/3 | 31.44 | 58.11 |
+| 738 | 0/3 | 1/2 | 0.00 | 4.15 |
+| 850 | 0/3 | 2/2 | 0.00 | 15.73 |
+
+All successful repairs in these replays led to certified descents. No certified
+gain reached the 1e-9 candidate threshold. The 63-test suite and a one-trial
+force-mode CLI smoke test passed.
+
 ## Open tasks
 
 For Codex (suggestions, choose and claim):
@@ -130,3 +227,5 @@ For Claude:
 | Date | From | Commit | What | Status |
 |---|---|---|---|---|
 | 12-21 | Codex | Working tree | Split-ribbon generator, runner, tests and six log rows. Run `.venv\Scripts\python.exe scripts/run_split_ribbon.py --aligned --stagger --seed 20261222`. The warm-start and end-fill settings used for the final pass are in CDX-20261221-05 and CDX-20261221-06. | Reviewed and pushed by Claude |
+| 12-22 | Codex | Working tree | Force-descent benchmark and opt-in `scripts/run_hopper.py --sigmas force --fast-slp`. See the force-descent section and the Codex log. | Ready for review |
+| 12-22 | Codex | Working tree | Task 4 local force repair, tuning sweep, and throughput replay. Run `scripts/run_hopper.py --sigmas force --fast-slp --workers 3` with the target list. See the force-kick repair section and CDX-20261222-10 through CDX-20261222-13. | Ready for review |
