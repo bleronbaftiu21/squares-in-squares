@@ -5,18 +5,21 @@ kick it does not even return to the starting side). The top public pipelines use
 with exact SAT kink handling. One trial:
 
 1. kick a random neighbourhood (positions and angles) of the current best packing;
-2. repair overlaps with the float64 L-BFGS polish at a slightly larger side (side0 + slack);
+2. repair overlaps at a slightly larger side (side0 + slack);
 3. descend with sequential linear programming (``polish.slp``), which only accepts feasible steps.
 
-The result is offered to the store (official certification) only if it beats the stored side.
+The experiment runner certifies potentially improving descents with the official metric.
 """
 
 from __future__ import annotations
+
+from functools import lru_cache
 
 import numpy as np
 
 from sqpack.core.packing import Packing
 from sqpack.polish.slp import contact_forces, slp_polish
+from sqpack.search.local_repair import repair_disc
 from sqpack.search.torch_engine import polish_to_packing
 
 
@@ -62,22 +65,52 @@ def trial(p: Packing, side0: float, rng: np.random.Generator, slack: float = 1e-
 
 
 def force_trial(p: Packing, side0: float, rng: np.random.Generator, slp_iters: int = 80,
-                slacks=(2e-3, 5e-3, 1e-2), sigmas=(0.01, 0.03, 0.08), radius_range=(1.5, 3.5),
+                slacks=(0.005,), sigmas=(0.01,), radius_range=(1.5, 3.0),
+                *, fast: bool = False,
                 ) -> tuple[Packing | None, float]:
-    """Kick the disc around a square picked by contact force: those squares hold the side."""
-    slack = float(rng.choice(slacks))
-    sigma = float(rng.choice(sigmas))
-    force = contact_forces(p.canonical())
-    weights = force / force.sum() if force.sum() > 0 else None
-    q = dilate(p, side0, side0 + slack)
-    c = int(rng.choice(q.n, p=weights))
-    idx = np.nonzero((q.x - q.x[c]) ** 2 + (q.y - q.y[c]) ** 2 <= rng.uniform(*radius_range) ** 2)[0]
-    z = np.stack([q.x, q.y, q.theta], 1)
-    z[idx] += rng.normal(0, sigma, (idx.size, 3))
-    rep = polish_to_packing(z, side0 + slack)
+    """Kick around a force-weighted square and repair only the surrounding patch."""
+    rep, slack = _prepare_force_trial(p, side0, rng, slacks, sigmas, radius_range, local=True)
     if rep is None:
         return None, float("inf")
-    q, side = slp_polish(rep, iters=slp_iters, radius=slack / 4)
+    return _descend_force_trial(rep, side0, slack, slp_iters, fast=fast)
+
+
+def _prepare_force_trial(p, side0, rng, slacks=(2e-3, 5e-3, 1e-2), sigmas=(0.01, 0.03, 0.08),
+                         radius_range=(1.5, 3.5), *, local=False):
+    weights = _force_weights(p)
+    z, slack, distances, radius = _force_kick(p, side0, rng, slacks, sigmas, radius_range, weights)
+    if local:
+        return repair_disc(z, side0 + slack, distances, radius), slack
+    return polish_to_packing(z, side0 + slack), slack
+
+
+def _force_weights(p):
+    return _cached_force_weights(p.x.tobytes(), p.y.tobytes(), p.theta.tobytes())
+
+
+@lru_cache(maxsize=128)
+def _cached_force_weights(x: bytes, y: bytes, theta: bytes):
+    p = Packing(*(np.frombuffer(coords, dtype=np.float64) for coords in (x, y, theta)))
+    force = contact_forces(p.canonical())
+    total = force.sum()
+    return force / total if total > 0 else None
+
+
+def _force_kick(p, side0, rng, slacks, sigmas, radius_range, weights):
+    slack = float(rng.choice(slacks))
+    sigma = float(rng.choice(sigmas))
+    q = dilate(p, side0, side0 + slack)
+    c = int(rng.choice(q.n, p=weights))
+    d2 = (q.x - q.x[c]) ** 2 + (q.y - q.y[c]) ** 2
+    radius = rng.uniform(*radius_range)
+    idx = np.flatnonzero(d2 <= radius ** 2)
+    z = np.stack([q.x, q.y, q.theta], 1)
+    z[idx] += rng.normal(0, sigma, (idx.size, 3))
+    return z, slack, np.sqrt(d2), radius
+
+
+def _descend_force_trial(rep, side0, slack, slp_iters=80, *, fast=False):
+    q, side = slp_polish(rep, iters=slp_iters, radius=slack / 4, fast=fast)
     if side < side0 + 1e-4:  # close enough to be worth finishing
-        q, side = slp_polish(q, iters=300, radius=1e-5)
+        q, side = slp_polish(q, iters=300, radius=1e-5, fast=fast)
     return q, side

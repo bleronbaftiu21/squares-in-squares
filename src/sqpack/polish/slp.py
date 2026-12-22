@@ -63,7 +63,8 @@ def _pair_terms(z, i, j, kink: float):
     return out
 
 
-def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: float):
+def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: float, *,
+                row_keys=None, wall_kink: float | None = None):
     """Linearised contact rows with closed-form gradients (same terms as ``_pair_terms``).
 
     Row k encodes  g_k + grad g_k . dz (+ dL for top/right walls) >= min_gap  as
@@ -111,11 +112,15 @@ def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: flo
                             vals.append(-gv)
                     rhs.append(val - min_gap)
                     owners.append((ii, jj))
+                    if row_keys is not None:
+                        row_keys.append((ii, jj, a, b))
                     r += 1
+    if wall_kink is None:
+        wall_kink = kink
     for i_, kind in walls:
         c, s_ = np.cos(t[i_]), np.sin(t[i_])
-        signs_c = [1.0, -1.0] if abs(c) < kink else [float(np.sign(c))]
-        signs_s = [1.0, -1.0] if abs(s_) < kink else [float(np.sign(s_))]
+        signs_c = [1.0, -1.0] if abs(c) < wall_kink else [float(np.sign(c))]
+        signs_s = [1.0, -1.0] if abs(s_) < wall_kink else [float(np.sign(s_))]
         coord_col = 3 * i_ + (0 if kind in (0, 1) else 1)
         coord = x[i_] if kind in (0, 1) else y[i_]
         for a in signs_c:
@@ -135,24 +140,38 @@ def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: flo
                     vals.append(-extra)
                 rhs.append(val - min_gap)
                 owners.append((int(i_), -1))
+                if row_keys is not None:
+                    row_keys.append((i_, -1 - kind, a, b))
                 r += 1
     return rows, cols, vals, rhs, owners
 
 
 def slp_step(p: Packing, side: float, radius: float, active: float | None = None, min_gap: float = 2e-15,
-             return_duals: bool = False, time_limit: float | None = None):
+             return_duals: bool = False, time_limit: float | None = None, *, _warm=None):
     """One LP step. Returns (dz [n,3], dL) or None if no decrease is possible.
 
     Contacts whose clearance could close within one step are linearised, so the active threshold is
     tied to the trust radius (default 10 * radius, at least 1e-9). Kinks of |.| near zero are handled
     by keeping both signs (see ``_pair_terms``).
     """
+    if _warm is not None and time_limit is not None:
+        deadline = time.monotonic() + time_limit
+    else:
+        deadline = None
     n = p.n
     if active is None:
         active = max(1e-9, 10.0 * radius)
-    kink = 10.0 * radius + 1e-12
+    # A sign branch dominates its opposite throughout the trust box when
+    # its sine or cosine cannot change sign in the linearization. Relative
+    # angles move by at most 2r and wall angles move by at most r.
+    fast = _warm is not None and not return_duals
+    kink = (2.0 if fast else 10.0) * radius + 1e-12
+    wall_kink = radius + 1e-12 if fast else None
     pairs, walls = _active_sets(p, side, active)
-    rows, cols, vals, rhs, owners = _build_rows(p, side, pairs, walls, kink, min_gap)
+    row_keys = [] if fast else None
+    rows, cols, vals, rhs, owners = _build_rows(
+        p, side, pairs, walls, kink, min_gap, row_keys=row_keys, wall_kink=wall_kink,
+    )
     nvar = 3 * n + 1  # dz (3n) and dL
     r = len(rhs)
     if r == 0:
@@ -168,12 +187,32 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
     options = {"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10}
     if time_limit is not None:
         options["time_limit"] = time_limit
-    res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs", options=options)
-    if res.status != 0:
-        return None
-    if return_duals:
-        return owners, np.abs(res.ineqlin.marginals)
-    u = res.x
+    u = None
+    if fast:
+        if deadline is not None:
+            options["time_limit"] = deadline - time.monotonic()
+            if options["time_limit"] <= 0:
+                return None
+        # A row with this much slack holds for every point of the scaled box.
+        keep = b_ub < np.asarray(abs(a_ub).sum(axis=1)).ravel() + 1e-10
+        u, resolved = _warm.solve_checked(
+            cost, a_ub[keep], b_ub[keep], [key for key, needed in zip(row_keys, keep) if needed], options,
+        )
+        if u is None and resolved:
+            return None
+        if u is not None and (a_ub @ u - b_ub).max() * radius > 0.5 * min_gap:
+            u = None
+    if u is None:
+        if deadline is not None:
+            options["time_limit"] = deadline - time.monotonic()
+            if options["time_limit"] <= 0:
+                return None
+        res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs", options=options)
+        if res.status != 0:
+            return None
+        if return_duals:
+            return owners, np.abs(res.ineqlin.marginals)
+        u = res.x
     # reject solutions that still violate a constraint beyond what min_gap absorbs
     viol = (a_ub @ u - b_ub).max() * radius
     if viol > 0.5 * min_gap:
@@ -185,8 +224,13 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
 
 
 def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool = False,
-               seconds: float | None = None):
-    """Iterate SLP steps. Returns (best packing, best float side)."""
+               seconds: float | None = None, *, fast: bool = False):
+    """Iterate SLP and return (best packing, best float side). Fast mode reuses LP bases."""
+    warm = None
+    if fast:
+        from sqpack.polish._warm_lp import warm_solver
+
+        warm = warm_solver()
     q = p.canonical()
     side = q.side()
     best = (q, side)
@@ -198,7 +242,7 @@ def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool 
             break
         # margin ~ radius^2 absorbs the second-order error of the linearised contacts
         step = slp_step(q, side, radius, min_gap=max(2e-15, 8.0 * radius * radius),
-                        time_limit=remaining)
+                        time_limit=remaining, _warm=warm)
         if step is None:
             radius /= 4.0
             if radius < 1e-10:
