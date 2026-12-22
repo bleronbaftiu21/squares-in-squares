@@ -22,7 +22,7 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 ## Project rules (from Donart)
 
-- Own methods only. No new imports of public notebooks or public coordinates.
+- Search with our own methods. Since 12-22 Claude also merges new public solutions into the store as the base (Donart's decision); Codex does not download anything.
 - Only packings certified by the official metric enter the store.
 - Commits have Donart as the only author, with no AI co-author lines.
 - Time a method for 20-30 minutes before any overnight run.
