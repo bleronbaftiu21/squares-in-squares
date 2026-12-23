@@ -9,8 +9,11 @@ from tempfile import NamedTemporaryFile
 from sqpack.validate.certify import CertResult, certify_rows
 
 
-def save_candidate(result: CertResult, store_side: float, root: str | Path = "data/candidates") -> bool:
-    if not result.ok or result.side is None or store_side - result.side < 1e-9:
+def save_candidate(result: CertResult, store_side: float, root: str | Path = "data/candidates",
+                   *, min_gain: float = 1e-9) -> bool:
+    if not result.ok or result.side is None or result.side >= store_side:
+        return False
+    if store_side - result.side < min_gain:
         return False
     path = Path(root) / f"n_{result.n:04d}.csv"
     if path.exists():

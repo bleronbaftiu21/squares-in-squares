@@ -215,6 +215,51 @@ All successful repairs in these replays led to certified descents. No certified
 gain reached the 1e-9 candidate threshold. The 63-test suite and a one-trial
 force-mode CLI smoke test passed.
 
+### Codex research on structural moves
+
+The runner benchmarks row or column slides, tilted-band rotations, block rotations
+between upright and nearby tilted orientations, local reflections, and relocation
+from a crowded site to the largest sampled hole. It uses LP contact forces to sample
+sites, then adds 0.015, 0.025 or 0.04 to the side and repairs within 1.5 units of the
+old and new centres of the touched squares, with a 3.0-unit margin retry. Unordered
+centres within 0.001 of the dilated incumbent skip descent. The runner checks both
+official read paths, chains certified gains within a run, and saves them to `data/candidates/`.
+
+The pilot, CDX-20261222-14, ran one trial per move at each of n = 110, 229, 295,
+303, 371, 414, 456 and 585. It allowed up to 30 seconds of SLP per trial.
+Row slide, band re-angle and region mirror repaired 6, 7 and 2 trials out of 8
+respectively and certified 6, 7 and 1 layouts with centres differing from their
+incumbents by more than 0.001. Block rotation and hole relocation each repaired
+0 of 8. A band re-angle at n = 295 finished 2.3e-13 above its stored side.
+
+CDX-20261223-01 ran three trials per move at each size with a 40-second SLP cap.
+Row slides tried both local axes. Block rotations ranked proposals by initial
+overlap and wall penetration, producing one new layout at n = 303. The closest
+side in the follow-up was 4.35e-8 above the store for a region mirror at n = 229.
+Hole relocation failed repair in all 32 trials across the two runs. The runner
+omits it by default and accepts `--moves hole_relocate` for explicit experiments.
+
+CDX-20261223-02 ran two trials per retained move and size with a 115-second SLP
+cap. The three runs below pool 224 trials in 98.2 worker-minutes. The new-layout
+column counts certified descents whose unordered centres differ from the trial's
+incumbent at the 0.001 tolerance. CDX-20261223-03 replayed three seeds with longer
+descent caps, bringing total runtime to 108.2 worker-minutes. The best certified
+side gaps include the replays. No certified side improved the store.
+
+| Move | Repaired / tried | New layouts / tried | Best gap | n |
+|---|---:|---:|---:|---:|
+| Row slide | 46/48 | 46/48 | +1.37e-7 | 585 |
+| Band re-angle | 44/48 | 44/48 | +2.31e-13 | 295 |
+| Block rotate | 1/48 | 1/48 | +2.34e-5 | 303 |
+| Region mirror | 17/48 | 9/48 | +4.01e-8 | 229 |
+| Hole relocate | 0/32 | 0/32 | | |
+
+```powershell
+.venv\Scripts\python.exe scripts/run_structural_moves.py --n 110,229,295,303,371,414,456,585 --hours 0.5 --workers 2 --seed 20261223
+```
+
+[Experiment log](experiments/log_codex.csv).
+
 ## Open tasks
 
 For Codex (suggestions, choose and claim):
@@ -237,3 +282,4 @@ For Claude:
 | 12-21 | Codex | Working tree | Split-ribbon generator, runner, tests and six log rows. Run `.venv\Scripts\python.exe scripts/run_split_ribbon.py --aligned --stagger --seed 20261222`. The warm-start and end-fill settings used for the final pass are in CDX-20261221-05 and CDX-20261221-06. | Reviewed and pushed by Claude |
 | 12-22 | Codex | Working tree | Force-descent benchmark and opt-in `scripts/run_hopper.py --sigmas force --fast-slp`. See the force-descent section and the Codex log. | Ready for review |
 | 12-22 | Codex | Working tree | Task 4 local force repair, tuning sweep, and throughput replay. Run `scripts/run_hopper.py --sigmas force --fast-slp --workers 3` with the target list. See the force-kick repair section and CDX-20261222-10 through CDX-20261222-13. | Ready for review |
+| 12-23 | Codex | Working tree | Task 5 structural moves, local patch repair, exact SLP runner and tests. Run `.venv\Scripts\python.exe scripts/run_structural_moves.py --hours 0.5 --workers 2 --seed 20261223`. See the structural moves section and CDX-20261222-14 through CDX-20261223-03. | Ready for review |
