@@ -96,10 +96,12 @@ def main() -> None:
     start = prepare(run, store, args.n)
     env = dict(os.environ, GA_ROOT=str(run), PYTHONUNBUFFERED="1", RANK_TOP="0", RANK_SPEED="1",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-    procs = {}
+    env["CUPY_GPU_MEMORY_LIMIT"] = f"{88 // args.procs}%"  # cached blocks are freed at the limit
+    procs, jobs, restarts = {}, {}, {}
 
     def spawn(name, cmd, **extra):
-        log = open(run / "logs" / f"{name}.log", "w")
+        jobs[name] = (cmd, extra)
+        log = open(run / "logs" / f"{name}.log", "a")
         procs[name] = subprocess.Popen([sys.executable, "-u", *cmd], cwd=run, env=dict(env, **extra),
                                        stdout=log, stderr=subprocess.STDOUT)
 
@@ -138,8 +140,13 @@ def main() -> None:
                              capture_output=True, text=True).stdout.strip().replace("\n", " | ")
         if int(time.time() - t0) % 300 < 62:
             print(f"{(time.time() - t0) / 60:.0f} min, finds {seen}, dead {dead}, gpu {gpu}", flush=True)
-        if len([k for k in dead if k.startswith("ga_")]) == total:
-            print("all GA workers stopped", flush=True)
+        for name in dead:  # e.g. out of GPU memory; the island state on disk is resumed
+            restarts[name] = restarts.get(name, 0) + 1
+            if restarts[name] <= 20:
+                print(f"restart {name} (exit code {procs[name].returncode})", flush=True)
+                spawn(name, jobs[name][0], **jobs[name][1])
+        if all(restarts.get(f"ga_{k}", 0) > 20 for k in range(total)):
+            print("all GA workers keep stopping", flush=True)
             break
     (run / "runs/stop").touch()
     time.sleep(20)
