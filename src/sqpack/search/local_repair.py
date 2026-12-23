@@ -62,15 +62,21 @@ def _repair_patch(z, side, movable, steps, travel=0.12):
 def repair_disc(z: np.ndarray, side: float, distances: np.ndarray, radius: float,
                 *, margins=(1.5, 3.0), steps: int = 500) -> Packing | None:
     """Repair the kicked disc and a margin, retrying with a wider patch if needed."""
+    return repair_region(z, side, distances, margins=tuple(radius + m for m in margins), steps=steps)
+
+
+def repair_region(z: np.ndarray, side: float, distances: np.ndarray,
+                  *, margins=(1.5, 3.0), steps: int = 500, travel: float = 0.12) -> Packing | None:
+    """Repair centres within each margin of the supplied region (distance zero)."""
     if not np.isfinite(z).all():
         return None
     previous_size = 0
     for margin in margins:
-        movable = np.flatnonzero(distances <= radius + margin)
+        movable = np.flatnonzero(distances <= margin)
         if len(movable) == previous_size:
             continue
         previous_size = len(movable)
-        repaired = _repair_patch(z, side, movable, steps)
+        repaired = _repair_patch(z, side, movable, steps, travel=travel)
         if repaired is None:
             continue
         corners = repaired.corners()
