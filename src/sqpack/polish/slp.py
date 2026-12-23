@@ -16,6 +16,7 @@ g = max_a |d . a| - s  (exact for shallow contacts, which is all that matters he
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 import numpy as np
 import torch
@@ -147,14 +148,15 @@ def _build_rows(p: Packing, side: float, pairs, walls, kink: float, min_gap: flo
 
 
 def slp_step(p: Packing, side: float, radius: float, active: float | None = None, min_gap: float = 2e-15,
-             return_duals: bool = False, time_limit: float | None = None, *, _warm=None):
+             return_duals: bool = False, time_limit: float | None = None, *, _warm=None,
+             _method: str = "highs"):
     """One LP step. Returns (dz [n,3], dL) or None if no decrease is possible.
 
     Contacts whose clearance could close within one step are linearised, so the active threshold is
     tied to the trust radius (default 10 * radius, at least 1e-9). Kinks of |.| near zero are handled
     by keeping both signs (see ``_pair_terms``).
     """
-    if _warm is not None and time_limit is not None:
+    if (_warm is not None or _method != "highs") and time_limit is not None:
         deadline = time.monotonic() + time_limit
     else:
         deadline = None
@@ -207,7 +209,15 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
             options["time_limit"] = deadline - time.monotonic()
             if options["time_limit"] <= 0:
                 return None
-        res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs", options=options)
+        res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method=_method, options=options)
+        if _method == "highs-ipm" and res.status == 4:
+            # Recover from numerical errors in the interior-point solve using
+            # the same model and the remaining time for this step.
+            if deadline is not None:
+                options["time_limit"] = deadline - time.monotonic()
+                if options["time_limit"] <= 0:
+                    return None
+            res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs", options=options)
         if res.status != 0:
             return None
         if return_duals:
@@ -224,8 +234,15 @@ def slp_step(p: Packing, side: float, radius: float, active: float | None = None
 
 
 def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool = False,
-               seconds: float | None = None, *, fast: bool = False):
-    """Iterate SLP and return (best packing, best float side). Fast mode reuses LP bases."""
+               seconds: float | None = None, *, fast: bool = False,
+               method: str = "highs",
+               on_accept: Callable[[float, float, int], bool | None] | None = None):
+    """Iterate SLP and return (best packing, best float side). Fast mode reuses LP bases.
+
+    The HiGHS method only changes how the LP is solved.
+    Optionally report the side, trust radius, and iteration count at each accepted
+    step. A callback returning False stops the descent after retaining that step.
+    """
     warm = None
     if fast:
         from sqpack.polish._warm_lp import warm_solver
@@ -242,7 +259,7 @@ def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool 
             break
         # margin ~ radius^2 absorbs the second-order error of the linearised contacts
         step = slp_step(q, side, radius, min_gap=max(2e-15, 8.0 * radius * radius),
-                        time_limit=remaining, _warm=warm)
+                        time_limit=remaining, _warm=warm, _method=method)
         if step is None:
             radius /= 4.0
             if radius < 1e-10:
@@ -260,6 +277,8 @@ def slp_polish(p: Packing, iters: int = 30, radius: float = 1e-4, verbose: bool 
         if worst <= -1e-15 and cs < best[1]:
             q, side = cand, cs
             best = (cand, cs)
+            if on_accept is not None and on_accept(cs, radius, it + 1) is False:
+                break
             radius = min(2.0 * radius, rmax)  # trust region: grow again after a success
         else:
             radius /= 4.0
