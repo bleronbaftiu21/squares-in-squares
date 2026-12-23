@@ -39,7 +39,8 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Codex | Task 5: structural moves, local repair, exact descent | 110, 229, 295, 303, 371, 414, 456, 585 | 12-23 11:10 |
+| Claude | Island GA on Kaggle GPU T4 x2 for 8 h (sqpack-ga-2) | ranked by gap | 12-23 12:41 |
+| Claude | Structural moves (Codex task 5), 2 Kaggle notebooks x 30 min | 40 largest gaps | 12-23 12:41 |
 
 ## Results on 2026-12-23
 
