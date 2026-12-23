@@ -27,18 +27,26 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 - Commits have Donart as the only author, with no AI co-author lines.
 - Time a method for 20-30 minutes before any overnight run.
 
-## State (2026-12-22, 23:15 CET)
+## State (2026-12-23, 11:20 CET)
 
-- Store: **22.0551797696**. Submitted and confirmed on Kaggle: 22.0551797720 (rank about 132).
-- 20th place had 22.0440 on 2026-12-22, so we need about **-0.0112**.
-- `docs/gap_targets.csv` was written before the 12-22 merge of public solutions, so its gaps are upper bounds.
+- Store: **22.0550186040** after merging 10 new public submissions (rank about 146 at that score).
+- 20th place has 22.0419 now (22.0440 yesterday), so we need about **-0.0131**.
+- `docs/gap_targets.csv` is refreshed: 275 puzzles where another team has a smaller side, 0.0249 in total,
+  61% of it at n >= 600. 20th place needs about half of all these gaps.
   `best_known_side` is only the number from Kaggle's per-puzzle leaderboard; we do not have those packings.
 
 ## In progress
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Claude | Force hopper with the new local repair, 4 Kaggle notebooks x 30 min, kick 0.01 against 0.03 | 110 puzzles changed on 12-22 | 12-23 01:00 |
+| Codex | Task 5: structural moves, local repair, exact descent | 110, 229, 295, 303, 371, 414, 456, 585 | 12-23 11:10 |
+
+## Results on 2026-12-23
+
+- Force hopper with the new repair, 5 Kaggle notebooks x 30 min: 67 trials, 9 failed in repair, 2 gains
+  (n = 762 side -2.9e-7, n = 810 side -1.7e-8), 1.1e-8 in total. One per kick size, too few to compare them.
+  goodpjw2008 reports 22,244 public hopper runs on 386 puzzles without a gain, so small kicks are exhausted.
+- Strip cut on the new store: 0 gains.
 
 ## Results on 2026-12-22
 
