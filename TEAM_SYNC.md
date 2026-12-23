@@ -43,7 +43,7 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 ## Results on 2026-12-23
 
-- Force hopper with the new repair, 5 Kaggle notebooks x 30 min: 67 trials, 9 failed in repair, 2 gains
+- Force hopper with the new repair, 5 Kaggle notebooks x 30 min: 67 trials, 10 failed in repair, 2 gains
   (n = 762 side -2.9e-7, n = 810 side -1.7e-8), 1.1e-8 in total. One per kick size, too few to compare them.
   goodpjw2008 reports 22,244 public hopper runs on 386 puzzles without a gain, so small kicks are exhausted.
 - Strip cut on the new store: 0 gains.
