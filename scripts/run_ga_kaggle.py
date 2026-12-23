@@ -77,10 +77,20 @@ def prepare(run: Path, store: BestStore, puzzles: str) -> dict[int, float]:
     return start
 
 
+def skip_claimed(run: Path, k: str) -> None:
+    """Record the puzzle a stopped worker held as visited, so it is not tried again right away."""
+    try:
+        n = int((run / f"runs/ga_claims/_k{k}.txt").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        return
+    with open(run / "runs/live/ga.jsonl", "a") as f:
+        f.write(json.dumps({"n": n, "gens": 0, "found": 0, "stopped": True, "t": time.time()}) + "\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=float, default=0.75)
-    ap.add_argument("--procs", type=int, default=6, help="GA processes per GPU")
+    ap.add_argument("--procs", type=int, default=4, help="GA processes per GPU")
     ap.add_argument("--gpus", type=int, default=2)
     ap.add_argument("--n", default="", help="fixed puzzle list; default: ranked by gap and size")
     ap.add_argument("--min-gens", type=int, default=50)
@@ -142,10 +152,12 @@ def main() -> None:
             print(f"{(time.time() - t0) / 60:.0f} min, finds {seen}, dead {dead}, gpu {gpu}", flush=True)
         for name in dead:  # e.g. out of GPU memory; the island state on disk is resumed
             restarts[name] = restarts.get(name, 0) + 1
-            if restarts[name] <= 20:
+            if name.startswith("ga_") and restarts[name] <= 200:
+                skip_claimed(run, name[3:])
+            if restarts[name] <= 200:
                 print(f"restart {name} (exit code {procs[name].returncode})", flush=True)
                 spawn(name, jobs[name][0], **jobs[name][1])
-        if all(restarts.get(f"ga_{k}", 0) > 20 for k in range(total)):
+        if all(restarts.get(f"ga_{k}", 0) > 200 for k in range(total)):
             print("all GA workers keep stopping", flush=True)
             break
     (run / "runs/stop").touch()

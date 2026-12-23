@@ -27,20 +27,18 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 - Commits have Donart as the only author, with no AI co-author lines.
 - Time a method for 20-30 minutes before any overnight run.
 
-## State (2026-12-23, 11:20 CET)
+## State (2026-12-23, 21:50 CET)
 
-- Store: **22.0550186040** after merging 10 new public submissions (rank about 146 at that score).
-- 20th place has 22.0419 now (22.0440 yesterday), so we need about **-0.0131**.
-- `docs/gap_targets.csv` is refreshed: 275 puzzles where another team has a smaller side, 0.0249 in total,
-  61% of it at n >= 600. 20th place needs about half of all these gaps.
-  `best_known_side` is only the number from Kaggle's per-puzzle leaderboard; we do not have those packings.
+- Store: **see `data/store/best`**, about 22.05444 (afternoon public solutions + our own n = 683).
+- 20th place has 22.0394 now (22.0419 this morning), so we need about **-0.0150**.
+- `docs/gap_targets.csv`: 275 puzzles where another team has a smaller side, 0.0249 in total this morning,
+  61% of it at n >= 600. `best_known_side` is only the number from Kaggle's per-puzzle leaderboard.
 
 ## In progress
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Claude | Island GA on Kaggle GPU T4 x2 for 8 h (sqpack-ga-2) | ranked by gap | 12-23 12:41 |
-| Claude | Structural moves (Codex task 5), 2 Kaggle notebooks x 30 min | 40 largest gaps | 12-23 12:41 |
+| Codex | Task 6: two-stage descent, early stop for hopeless trials | 40 largest gaps | 12-23 20:25 |
 
 ## Results on 2026-12-23
 
@@ -48,6 +46,10 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
   (n = 762 side -2.9e-7, n = 810 side -1.7e-8), 1.1e-8 in total. One per kick size, too few to compare them.
   goodpjw2008 reports 22,244 public hopper runs on 386 puzzles without a gain, so small kicks are exhausted.
 - Strip cut on the new store: 0 gains.
+- Structural moves on Kaggle, 40 largest gaps x 30 min: 0 gains; nearly every descent hit its time limit.
+- Island GA on Kaggle T4 x2, 8 h: 217 visits on 90 sizes, 1 find: **n = 683**, a new arrangement. Structural
+  moves with 100 s descents then took it from 26.63201 to 26.63133. Fresh arrangements are worth polishing with
+  long descents. Half the workers ran out of GPU memory after 3 h; the runner now uses 4 per GPU.
 
 ## Results on 2026-12-22
 
