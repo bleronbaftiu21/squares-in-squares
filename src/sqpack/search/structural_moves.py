@@ -10,6 +10,7 @@ from scipy.spatial import cKDTree
 from sqpack.core import geometry
 from sqpack.core.packing import HALF_PI, Packing
 from sqpack.polish.slp import slp_polish
+from sqpack.polish.structural_descent import structural_descent
 from sqpack.search.local_repair import repair_region
 from sqpack.search.lp_hopper import _force_weights, dilate
 
@@ -255,7 +256,8 @@ def repair_move(p: Packing, move: Move, side: float, slack: float) -> tuple[Pack
 
 
 def structural_trial(p: Packing, side: float, name: str, rng: np.random.Generator,
-                     *, slack: float = 0.025, descent_seconds: float = 45.0) -> Trial:
+                     *, slack: float = 0.025, descent_seconds: float = 45.0,
+                     two_stage: bool = False, store_side: float | None = None) -> Trial:
     """Propose, repair, skip near-identical seeds, and descend with exact SAT acceptance."""
     p = p.canonical()
     move = propose_move(p, name, rng)
@@ -266,5 +268,12 @@ def structural_trial(p: Packing, side: float, name: str, rng: np.random.Generato
         return Trial("repair_failed")
     if same_centres(reference, rep):
         return Trial("same_repair")
-    q, _ = slp_polish(rep, iters=380, radius=min(0.003, slack / 4), seconds=descent_seconds)
+    radius = min(0.003, slack / 4)
+    if two_stage:
+        q, _, dropped = structural_descent(rep, side, radius=radius, seconds=descent_seconds,
+                                          store_side=store_side)
+        if dropped:
+            return Trial("dropped")
+    else:
+        q, _ = slp_polish(rep, iters=380, radius=radius, seconds=descent_seconds)
     return Trial("descended", q, not same_centres(p, q))

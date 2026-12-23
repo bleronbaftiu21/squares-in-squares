@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import multiprocessing as mp
@@ -27,7 +28,7 @@ from sqpack.validate.certify import certify
 
 TARGETS = "110,229,295,303,371,414,456,585"
 LOG_PATH = "experiments/log_codex.csv"
-STATUSES = ("unavailable", "repair_failed", "same_repair", "descended", "error")
+STATUSES = ("unavailable", "repair_failed", "same_repair", "descended", "dropped", "error")
 
 
 def _initialize_worker():
@@ -37,11 +38,12 @@ def _initialize_worker():
     torch.set_num_interop_threads(1)
 
 
-def _work(packing, side, move, seed, slack, descent_seconds):
+def _work(packing, side, store_side, move, seed, slack, descent_seconds, two_stage):
     start = time.monotonic()
     try:
         trial = structural_trial(packing, side, move, np.random.default_rng(seed),
-                                 slack=slack, descent_seconds=descent_seconds)
+                                 slack=slack, descent_seconds=descent_seconds, two_stage=two_stage,
+                                 store_side=store_side)
     # Keep individual trial or certification failures from stopping a long run.
     except Exception as exc:  # noqa: BLE001
         return "error", False, None, time.monotonic() - start, repr(exc)
@@ -65,14 +67,17 @@ def _counts():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--n", default=TARGETS, help="comma-separated sizes or inclusive ranges")
+    sizes = ap.add_mutually_exclusive_group()
+    sizes.add_argument("--n", help="comma-separated sizes or inclusive ranges")
+    sizes.add_argument("--top-gaps", type=int, help="select this many largest score gaps")
     ap.add_argument("--hours", type=float, default=1.0, help="stop scheduling trials after this many hours")
     ap.add_argument("--workers", type=int, default=3, help="1 to 3 workers plus the coordinator")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--moves", default=",".join(DEFAULT_MOVES), help="comma-separated move names")
     ap.add_argument("--rounds", type=int, help="optional cap on trials per size and move")
     ap.add_argument("--slacks", default="0.015,0.025,0.04", help="extra box sides sampled uniformly")
-    ap.add_argument("--descent-seconds", type=float, default=45.0, help="SLP time budget per trial")
+    ap.add_argument("--descent-seconds", type=float, default=45.0, help="descent time budget per trial")
+    ap.add_argument("--descent", choices=("exact", "two-stage"), default="two-stage")
     args = ap.parse_args()
     if args.workers not in range(1, 4):
         ap.error("--workers must be between 1 and 3")
@@ -80,6 +85,8 @@ def main():
         ap.error("--hours and --descent-seconds must be finite and positive")
     if args.rounds is not None and args.rounds < 1:
         ap.error("--rounds must be positive")
+    if args.top_gaps is not None and args.top_gaps < 1:
+        ap.error("--top-gaps must be positive")
     if args.seed < 0:
         ap.error("--seed must be nonnegative")
 
@@ -87,7 +94,14 @@ def main():
     if any(move not in ALL_MOVES for move in moves):
         ap.error("choose --moves from " + ", ".join(ALL_MOVES))
     try:
-        targets = list(dict.fromkeys(parse_list(args.n)))
+        if args.top_gaps is not None:
+            with Path("docs/gap_targets.csv").open(newline="") as source:
+                ranked = sorted(csv.DictReader(source), key=lambda row: float(row["score_gap"]), reverse=True)
+            if args.top_gaps > len(ranked):
+                ap.error("fewer sizes than requested in docs/gap_targets.csv")
+            targets = [int(row["n"]) for row in ranked[:args.top_gaps]]
+        else:
+            targets = list(dict.fromkeys(parse_list(args.n or TARGETS)))
         slacks = tuple(map(float, args.slacks.split(",")))
     except ValueError as exc:
         ap.error(str(exc))
@@ -119,7 +133,8 @@ def main():
     scheduled = 0
     completed = 0
     worker_seconds = 0.0
-    print(f"{exp_id}: {targets}, {moves}, {args.workers} workers, seed {args.seed}", flush=True)
+    print(f"{exp_id}: {targets}, {moves}, {args.descent} descent, "
+          f"{args.workers} workers, seed {args.seed}", flush=True)
 
     def submit():
         nonlocal scheduled
@@ -127,8 +142,8 @@ def main():
             move, n = jobs[scheduled % len(jobs)]
             slack = float(rng.choice(slacks))
             seed = int(rng.integers(2**63))
-            result = pool.apply_async(_work, (chain[n], chain_sides[n], move, seed, slack,
-                                             args.descent_seconds))
+            result = pool.apply_async(_work, (chain[n], chain_sides[n], sides[n], move, seed, slack,
+                                             args.descent_seconds, args.descent == "two-stage"))
             pending[result] = n, move, seed, slack
             scheduled += 1
 
@@ -172,11 +187,11 @@ def main():
 
     for move, counts in per_move.items():
         attempts = sum(counts[s] for s in STATUSES)
-        repaired = counts["same_repair"] + counts["descended"]
+        repaired = counts["same_repair"] + counts["descended"] + counts["dropped"]
         gap = counts["best_gap"]
         gap_text = f"{gap:+.8g}" if gap is not None else "-"
         print(f"{move}: repaired {repaired}/{attempts}, new {counts['new_arrangement']}/{repaired}, "
-              f"certified {counts['certified']}, best gap {gap_text}", flush=True)
+              f"dropped {counts['dropped']}, certified {counts['certified']}, best gap {gap_text}", flush=True)
     for counts in [*per_move.values(), *(counts for row in per_size.values() for counts in row.values())]:
         counts["worker_seconds"] = round(counts["worker_seconds"], 1)
 
@@ -185,8 +200,8 @@ def main():
     delta = sum(gap / math.sqrt(n) for n, gap in gains.items())
     log_run({
         "exp_id": exp_id, "started_at": started.isoformat(timespec="seconds"),
-        "algorithm": "structural moves -> local patch repair -> exact SLP descent",
-        "n_range": args.n,
+        "algorithm": f"structural moves -> local patch repair -> {args.descent} descent",
+        "n_range": ",".join(map(str, targets)),
         "params": json.dumps(vars(args) | {"trials": completed, "scheduled": scheduled,
                                            "interrupted": interrupted}),
         "runtime_s": round(time.monotonic() - start, 1), "n_improved": len(gains),

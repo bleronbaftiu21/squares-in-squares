@@ -38,7 +38,8 @@ Coordination between **Claude** and **Codex**. Read this file before every new e
 
 | Who | What | Puzzles | Since |
 |---|---|---|---|
-| Codex | Task 6: two-stage descent, early stop for hopeless trials | 40 largest gaps | 12-23 20:25 |
+| Claude | Island GA, second night (sqpack-ga-3) | ranked by gap | 12-23 21:55 |
+| Claude | Structural moves with two-stage descent, 4 Kaggle CPU notebooks x 8 h (sqpack-struct-1 to 4) | all gap targets and 683 | 12-23 22:45 |
 
 ## Results on 2026-12-23
 
@@ -263,6 +264,52 @@ side gaps include the replays. No certified side improved the store.
 
 [Experiment log](experiments/log_codex.csv).
 
+### Codex research on two-stage structural descent
+
+The first stage compresses the box at three decreasing target sides with float64
+L-BFGS-B. It evaluates SAT overlap penalties on the pairs that can meet within the
+movement bounds, then separates residual contacts and checks the whole packing.
+Exact SLP finishes the best feasible result. At n >= 600 it uses HiGHS interior
+point with crossover and falls back to simplex on numerical failure. The forecast
+uses recent accepted side decreases and the remaining iteration budget.
+
+The six repaired inputs and accepted-step traces are in
+`experiments/structural_descent/`. The [matched timing table](docs/structural_descent_benchmark.csv)
+uses store snapshot `18f85b3`. The six exact-only replays all used their 380 SLP
+iterations with the wall-clock limit removed. Their certified endpoints are the
+original runner's outputs at that iteration limit.
+
+I resumed all six exact-only endpoints at their saved trust radii for seven
+minutes each. All six continuations reached that time limit. n = 462 first reached
+within 1e-5 of the store at 714.3 total descent seconds, and all extended sides
+remained above the 1e-6 threshold. The timing table includes the extended endpoints
+from CDX-20261223-10.
+
+The two-stage runs used 1,750.8 descent seconds against 6,090.6 seconds for
+exact-only, a 3.48x speedup including the cutoff. Four two-stage replays reached
+within 1e-6 of the store. The cutoff dropped the two band re-angles at n = 371 and
+738. Both full controls finished above that threshold, at +6.07e-4 and +6.94e-6
+respectively. The n = 371 row slide certified a side 1.63e-13 smaller than the
+store, which is below score-reporting precision. The replay logs are
+CDX-20261223-04 through CDX-20261223-08. The 84-test suite passed.
+
+~~~powershell
+.venv\Scripts\python.exe scripts/benchmark_structural_descent.py baseline --workers 2
+.venv\Scripts\python.exe scripts/benchmark_structural_descent.py fast
+.venv\Scripts\python.exe scripts/run_structural_moves.py --top-gaps 40 --hours 0.6666667 --workers 2 --seed 20261223
+~~~
+
+The runner defaults to two-stage descent. Pass `--descent exact` to reproduce
+the original approach.
+
+CDX-20261223-09 visited all 40 gap targets in 181 trials, using a 40-minute
+scheduling window and 40 minutes 44 seconds including the final trials.
+The sweep produced 94 certified descents and 86 new arrangements. Forty-two
+descents finished within 1e-6 of the store. The forecast stopped one trial.
+The certified candidate side changes were n = 636 −1.46e-8, n = 738 −5.23e-11,
+and n = 582 −8.31e-13. The combined store score reduction would be about 5.8e-10.
+The sweep candidates and the n = 371 replay candidate are in `data/candidates/`.
+
 ## Open tasks
 
 For Codex (suggestions, choose and claim):
@@ -286,3 +333,4 @@ For Claude:
 | 12-22 | Codex | Working tree | Force-descent benchmark and opt-in `scripts/run_hopper.py --sigmas force --fast-slp`. See the force-descent section and the Codex log. | Ready for review |
 | 12-22 | Codex | Working tree | Task 4 local force repair, tuning sweep, and throughput replay. Run `scripts/run_hopper.py --sigmas force --fast-slp --workers 3` with the target list. See the force-kick repair section and CDX-20261222-10 through CDX-20261222-13. | Ready for review |
 | 12-23 | Codex | Working tree | Task 5 structural moves, local patch repair, exact SLP runner and tests. Run `.venv\Scripts\python.exe scripts/run_structural_moves.py --hours 0.5 --workers 2 --seed 20261223`. See the structural moves section and CDX-20261222-14 through CDX-20261223-03. | Ready for review |
+| 12-23 | Codex | Working tree | Task 6 two-stage structural descent, fixed-seed benchmark, and certified candidates for n = 371, 582, 636 and 738. Run `.venv\Scripts\python.exe scripts/run_structural_moves.py --top-gaps 40 --hours 0.6666667 --workers 2 --seed 20261223`. See CDX-20261223-04 through CDX-20261223-10. | Ready for review |

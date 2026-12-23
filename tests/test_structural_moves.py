@@ -105,3 +105,14 @@ def test_trial_compares_descended_centres_to_original(monkeypatch, returns_to_or
     assert trial.status == "descended"
     assert trial.packing is descended
     assert trial.new_arrangement is not returns_to_original
+
+
+def test_two_stage_trial_reports_forecast_cutoff(monkeypatch):
+    p = grid(9)
+    new = p.translated(0.01, 0)
+    monkeypatch.setattr(sm, "propose_move", lambda *args: sm.Move(new, np.array([0])))
+    monkeypatch.setattr(sm, "repair_move", lambda *args: (p, new))
+    monkeypatch.setattr(sm, "structural_descent", lambda *args, **kwargs: (new, new.side(), True))
+    trial = sm.structural_trial(p, p.side(), "row_slide", np.random.default_rng(1), two_stage=True)
+    assert trial.status == "dropped"
+    assert trial.packing is None

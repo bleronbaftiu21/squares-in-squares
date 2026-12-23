@@ -57,6 +57,14 @@ def test_fast_polish_recompresses_and_certifies():
     assert certify(result).ok
 
 
+def test_interior_point_polish_uses_the_same_acceptance_checks():
+    p = dilate(grid(16), 4.0, 4.025)
+    q, side = slp_polish(p, iters=100, radius=0.003, method="highs-ipm")
+    assert side <= 4.0 + 1e-8
+    assert _worst_overlap(q) <= -1e-15
+    assert certify(q).ok
+
+
 def test_screened_lp_preserves_full_step_objective():
     solver = warm_solver()
     if solver is None:
